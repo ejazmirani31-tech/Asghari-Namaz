@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+:root {
+  --emerald: #0f766e;
+  --sky: #0ea5e9;
+  --gold: #d4a017;
+  --glass: rgba(255, 255, 255, 0.65);
+  --glass-border: rgba(15, 118, 110, 0.18);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-nastaliq), "Noto Nastaliq Urdu", "Segoe UI", Tahoma, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(180deg, #f8fafc 0%, #ecfdf5 40%, #f0f9ff 100%);
+  min-height: 100vh;
+}
+
+.font-nastaliq {
+  font-family: var(--font-nastaliq), "Noto Nastaliq Urdu", serif;
+}
+
+.glass-card {
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+  border-radius: 1.25rem;
+  box-shadow: 0 8px 32px rgba(15, 118, 110, 0.08);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #0f766e, #0ea5e9);
+  color: white;
+  border-radius: 0.875rem;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 4px 14px rgba(15, 118, 110, 0.25);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(15,118,110,0.35); }
+.btn-primary:active { transform: translateY(0); }
+
+.btn-gold {
+  background: linear-gradient(135deg, #d4a017, #f59e0b);
+  color: white;
+  border-radius: 0.875rem;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+}
+
+.btn-outline {
+  border: 1px solid var(--emerald);
+  color: var(--emerald);
+  border-radius: 0.875rem;
+  padding: 0.75rem 1.25rem;
+  background: white;
+}
+
+.card-image {
+  border-radius: 1rem;
+  object-fit: cover;
+  width: 100%;
+  height: 220px;
+}
+
+@media (max-width: 640px) {
+  .card-image { height: 180px; }
+}
+
+.animate-fade {
+  animation: fade 0.35s ease;
+}
+@keyframes fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.arabic {
+  font-family: "Amiri", "Noto Nastaliq Urdu", serif;
+  direction: rtl;
+  text-align: right;
+  font-size: 1.4rem;
+  line-height: 2.2rem;
+}
+
+.ltr { direction: ltr; text-align: left; }
