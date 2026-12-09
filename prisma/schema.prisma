@@ -46,6 +46,7 @@ model Prayer {
   categoryEn  String       @default("")
   introUr     String       @default("")
   introEn     String       @default("")
+  introSk     String       @default("")
   steps       PrayerStep[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt

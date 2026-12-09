@@ -96,7 +96,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
           {t("step")} {idx + 1} / {steps.length}
         </div>
         {step.imageUrl ? (
-          <img src={step.imageUrl} alt={title} className="card-image mb-4" />
+          <img src={step.imageUrl} alt={title} className="card-image mb-4" loading="lazy" />
         ) : (
           <div className="card-image mb-4 bg-gradient-to-br from-emerald-50 to-sky-50 flex items-center justify-center text-emerald-600">
             <span className="text-4xl">🕌</span>

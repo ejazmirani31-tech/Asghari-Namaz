@@ -29,7 +29,7 @@ function Inner() {
         <div className="glass-card p-4 mb-2">
           <h2 className="text-xl font-bold text-emerald-700">{heading}</h2>
           <p className="text-sm text-slate-500">{prayer.rakats}</p>
-          <p className="text-sm text-slate-600 mt-1">{lang === "en" ? prayer.introEn : prayer.introUr}</p>
+          <p className="text-sm text-slate-600 mt-1">{lang === "en" || lang === "sk" ? (lang === "sk" ? (prayer.introSk || prayer.introEn) : prayer.introEn) : prayer.introUr}</p>
         </div>
       </div>
       <StepViewer steps={steps} />

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-const emptyP = { key: "", order: 0, nameUr: "", nameEn: "", nameSk: "", rakats: "", categoryUr: "", categoryEn: "", introUr: "", introEn: "" };
+const emptyP = { key: "", order: 0, nameUr: "", nameEn: "", nameSk: "", rakats: "", categoryUr: "", categoryEn: "", introUr: "", introEn: "", introSk: "" };
 
 export default function AdminPrayers() {
   const [items, setItems] = useState<any[]>([]);

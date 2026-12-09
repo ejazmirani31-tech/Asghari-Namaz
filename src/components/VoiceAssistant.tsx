@@ -10,6 +10,7 @@ export default function VoiceAssistant() {
   const [listening, setListening] = useState(false);
   const [supported, setSupported] = useState(true);
   const [transcript, setTranscript] = useState("");
+  const [permError, setPermError] = useState("");
   const recRef = useRef<any>(null);
 
   useEffect(() => {
@@ -68,7 +69,12 @@ export default function VoiceAssistant() {
         handleCommand(text);
       };
       rec.onerror = (e: any) => {
-        if (e.error === "not-allowed") speak("Microphone permission needed");
+        if (e.error === "not-allowed") {
+          setPermError("Microphone permission denied. Enable it in browser settings and reload.");
+          speak("Microphone permission needed");
+        } else {
+          setPermError("");
+        }
         setListening(false);
       };
       rec.onend = () => setListening(false);
@@ -97,6 +103,9 @@ export default function VoiceAssistant() {
     <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
       {transcript && (
         <div className="glass-card px-3 py-2 text-xs max-w-[240px]">{transcript}</div>
+      )}
+      {permError && (
+        <div className="glass-card px-3 py-2 text-xs max-w-[240px] text-rose-600">{permError}</div>
       )}
       <button
         onClick={listening ? stop : start}

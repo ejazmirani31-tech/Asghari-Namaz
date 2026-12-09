@@ -31,10 +31,25 @@ const wuduImages: Record<number, string> = {
   11: "/images/wudu/10_dua.jpg",
 };
 
+const wuduSk: Record<number, { t: string; b: string }> = {
+  1: { t: "Niyat", b: "Dil vich wuzu di niyat karo." },
+  2: { t: "Bismillah", b: "Bismillah parho aur hath dhona shuru karo." },
+  3: { t: "Hath dhona", b: "Dono hath kalaian tak teen var dho." },
+  4: { t: "Kali karna", b: "Teen var kali karo." },
+  5: { t: "Nak saaf karna", b: "Teen var nak vich pani pa aur saaf karo." },
+  6: { t: "Chehra dhona", b: "Chehra (kanan de darmiyan ton thori tak) teen var dho." },
+  7: { t: "Hath dhona (bazuan tak)", b: "Pehle saje phir khabe bazoo kohnian tak teen var dho." },
+  8: { t: "Sir ka masah", b: "Sir da masah ek var karo." },
+  9: { t: "Kanan ka masah", b: "Kanan da masah ek var karo." },
+  10: { t: "Paon dhona", b: "Pehle saje phir khabe pair takhnon tak teen var dho." },
+  11: { t: "Wuzu de baad dua", b: "Wuzu de baad eh dua parho." },
+};
+
 async function seedWudu() {
   await prisma.wuduStep.deleteMany();
   for (const s of wuduSteps) {
-    await prisma.wuduStep.create({ data: { ...s, titleSk: s.titleUr, bodySk: s.bodyUr, imageUrl: wuduImages[s.order] || "" } });
+    const wsk = wuduSk[s.order] || { t: s.titleUr, b: s.bodyUr };
+    await prisma.wuduStep.create({ data: { ...s, titleSk: wsk.t, bodySk: wsk.b, imageUrl: wuduImages[s.order] || "" } });
   }
 }
 
@@ -46,6 +61,20 @@ const sajdah = "سُبْحَانَ رَبِّيَ الْأَعْلَى";
 const tashahhud = "التَّحِيَّاتُ لِلّٰهِ، الصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللّٰهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ";
 const durood = "اللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ۔ اللّٰهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ";
 const salam = "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ";
+
+function prayerTitleSk(en: string) {
+  if (en === "Intention") return "Niyat";
+  if (en === "Opening Takbeer") return "Takbeer-e-tahreema";
+  if (en === "Tashahhud") return "Tashahhud (Qaida wusta)";
+  if (en === "Tashahhud, Durood, Dua") return "Tashahhud, Durood, Dua";
+  if (en === "Durood") return "Durood shareef";
+  if (en === "Dua") return "Dua";
+  if (en === "Salam") return "Salam";
+  if (en === "Post-prayer Azkar") return "Namaz de baad azkar";
+  return en
+    .replace("First Sajdah", "Pehla Sajdah")
+    .replace("Second Sajdah", "Dosra Sajdah");
+}
 
 function makePrayerSteps(rakats: number) {
   const steps: any[] = [];
@@ -73,7 +102,7 @@ function makePrayerSteps(rakats: number) {
     }
   }
   push("نماز کے بعد اذکار", "Post-prayer Azkar", "أَسْتَغْفِرُ اللّٰه (3 بار)، اللّٰهُمَّ أَنْتَ السَّلَام...", "Recite istighfar and tasbih.", "أَسْتَغْفِرُ اللّٰه، أَسْتَغْفِرُ اللّٰه، أَسْتَغْفِرُ اللّٰه", 3);
-  return steps.map((s) => ({ ...s, titleSk: s.titleUr, bodySk: s.bodyUr }));
+  return steps.map((s) => ({ ...s, titleSk: prayerTitleSk(s.titleEn), bodySk: s.bodyEn }));
 }
 
 const prayers = [
@@ -101,6 +130,7 @@ async function seedPrayers() {
         categoryEn: p.categoryEn,
         introUr: p.introUr,
         introEn: p.introEn,
+        introSk: p.introEn,
       },
     });
     const steps = makePrayerSteps(fardRakats);
@@ -128,10 +158,21 @@ const duas = [
   { order: 5, titleUr: "کھانے کے بعد", titleEn: "After Eating", category: "daily", arabic: "الْحَمْدُ لِلّٰهِ الَّذِي أَطْعَمَنَا وَسَقَانَا", bodyUr: "تمام تعریفیں اللہ کے لیے جس نے ہمیں کھلایا پلایا۔", bodyEn: "Praise be to Allah who fed us." },
 ];
 
+function duaTitleSk(en: string) {
+  const m: Record<string, string> = {
+    "After Salah": "Salah de baad dua",
+    "Morning Dua": "Subah di dua",
+    "Evening Dua": "Sham di dua",
+    "Before Eating": "Khaan se pehle",
+    "After Eating": "Khaan de baad",
+  };
+  return m[en] || en;
+}
+
 async function seedDuas() {
   await prisma.dua.deleteMany();
   for (const d of duas) {
-    await prisma.dua.create({ data: { ...d, titleSk: d.titleUr, bodySk: d.bodyUr, titleEn: d.titleEn, bodyEn: d.bodyEn, translit: "" } });
+    await prisma.dua.create({ data: { ...d, titleSk: duaTitleSk(d.titleEn), bodySk: d.bodyEn, titleEn: d.titleEn, bodyEn: d.bodyEn, translit: "" } });
   }
 }
 
@@ -142,10 +183,20 @@ const azkar = [
   { order: 4, titleUr: "استغفار", titleEn: "Istighfar", category: "daily", arabic: "أَسْتَغْفِرُ اللّٰهَ وَأَتُوبُ إِلَيْهِ", bodyUr: "میں اللہ سے بخشش مانگتا ہوں اور اس کی طرف رجوع کرتا ہوں۔", bodyEn: "I seek forgiveness from Allah.", count: 100 },
 ];
 
+function azkarTitleSk(en: string) {
+  const m: Record<string, string> = {
+    "Morning Azkar": "Subah de azkar",
+    "Evening Azkar": "Sham de azkar",
+    "Tasbih Fatima": "Tasbih Fatima",
+    "Istighfar": "Istighfar",
+  };
+  return m[en] || en;
+}
+
 async function seedAzkar() {
   await prisma.azkar.deleteMany();
   for (const a of azkar) {
-    await prisma.azkar.create({ data: { ...a, titleSk: a.titleUr, bodySk: a.bodyUr, titleEn: a.titleEn, bodyEn: a.bodyEn } });
+    await prisma.azkar.create({ data: { ...a, titleSk: azkarTitleSk(a.titleEn), bodySk: a.bodyEn, titleEn: a.titleEn, bodyEn: a.bodyEn } });
   }
 }
 
@@ -159,7 +210,7 @@ const tasbeeh = [
 async function seedTasbeeh() {
   await prisma.tasbeeh.deleteMany();
   for (const t of tasbeeh) {
-    await prisma.tasbeeh.create({ data: { ...t, nameSk: t.nameUr } });
+    await prisma.tasbeeh.create({ data: { ...t, nameSk: t.nameEn } });
   }
 }
 
