@@ -2,8 +2,16 @@
 import { useEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import AdminStepsManager from "@/components/AdminStepsManager";
+import { FIQH_OPTIONS } from "@/lib/mediaPoses";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 
 const kinds = ["sunnat", "fard", "nafl", "witr"];
+const kindLabels: Record<string, string> = {
+  sunnat: "سنت",
+  fard: "فرض",
+  nafl: "نفل",
+  witr: "وتر",
+};
 
 export default function AdminSalah() {
   const [prayers, setPrayers] = useState<any[]>([]);
@@ -13,16 +21,22 @@ export default function AdminSalah() {
   const [editingUnit, setEditingUnit] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/prayers").then((r) => r.json()).then((d) => {
-      setPrayers(Array.isArray(d) ? d : []);
-      if (d[0]) setPrayerKey(d[0].key);
-    });
+    fetch("/api/admin/prayers")
+      .then((r) => r.json())
+      .then((d) => {
+        setPrayers(Array.isArray(d) ? d : []);
+        if (d[0]) setPrayerKey(d[0].key);
+      });
   }, []);
 
   const loadUnits = () => {
-    fetch(`/api/admin/units?prayerKey=${prayerKey}&fiqh=${uf.fiqh}`).then((r) => r.json()).then((d) => setUnits(Array.isArray(d) ? d : []));
+    fetch(`/api/admin/units?prayerKey=${prayerKey}&fiqh=${uf.fiqh}`)
+      .then((r) => r.json())
+      .then((d) => setUnits(Array.isArray(d) ? d : []));
   };
-  useEffect(() => { loadUnits(); }, [prayerKey, uf.fiqh]);
+  useEffect(() => {
+    loadUnits();
+  }, [prayerKey, uf.fiqh]);
 
   const saveUnit = async () => {
     const payload = { ...uf, prayerKey, fiqh: uf.fiqh };
@@ -34,48 +48,110 @@ export default function AdminSalah() {
     loadUnits();
   };
 
-  const delUnit = async (id: string) => { await fetch(`/api/admin/units/${id}`, { method: "DELETE" }); loadUnits(); };
+  const delUnit = async (id: string) => {
+    await fetch(`/api/admin/units/${id}`, { method: "DELETE" });
+    loadUnits();
+  };
 
   return (
     <AdminShell>
-      <h1 className="text-2xl font-bold text-[#E8C98F] mb-4">نماز مراحل</h1>
-      <div className="mb-4 flex items-center gap-3 flex-wrap">
-        <label className="text-sm text-[#A8B0D0]">Prayer:</label>
-        <select value={prayerKey} onChange={(e) => setPrayerKey(e.target.value)} className="bg-[#1A2250] border border-[#2B3578] rounded-full px-3 py-2 text-sm">
-          {prayers.map((p) => <option key={p.id} value={p.key}>{p.nameUr}</option>)}
-        </select>
-        <label className="text-sm text-[#A8B0D0]">Fiqh:</label>
-        <select value={uf.fiqh} onChange={(e) => setUf({ ...uf, fiqh: e.target.value })} className="bg-[#1A2250] border border-[#2B3578] rounded-full px-3 py-2 text-sm">
-          <option value="hanafi">حنفی</option>
-          <option value="ahle_hadith">اہلِ حدیث</option>
-          <option value="ahle_tashee">اہلِ تشیع</option>
-        </select>
+      <h1 className="admin-title">نماز کے مراحل</h1>
+      <p className="admin-sub">پہلے رکعات کی ترتیب لکھیں، پھر مرحلے۔</p>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="seg w-full max-w-md">
+          {prayers.map((p) => (
+            <button key={p.id} type="button" className="seg-btn" data-active={prayerKey === p.key} onClick={() => setPrayerKey(p.key)}>
+              {p.nameUr}
+            </button>
+          ))}
+        </div>
+        <div className="seg w-full max-w-xs">
+          {FIQH_OPTIONS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              className="seg-btn"
+              data-active={uf.fiqh === f.value}
+              onClick={() => setUf({ ...uf, fiqh: f.value })}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="card p-4 space-y-2 mb-4">
-        <h3 className="text-lg font-bold text-[#E8C98F]">رکعات کی ترتیب (Units)</h3>
-        <div className="grid grid-cols-3 gap-2">
-          <select value={uf.kind} onChange={(e) => setUf({ ...uf, kind: e.target.value })} className="bg-[#1A2250] border border-[#2B3578] rounded px-2 py-1">
-            {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
-          </select>
-          <input type="number" placeholder="count" value={uf.count} onChange={(e) => setUf({ ...uf, count: Number(e.target.value) })} />
-          <input type="number" placeholder="order" value={uf.order} onChange={(e) => setUf({ ...uf, order: Number(e.target.value) })} />
+      <div className="card mb-5 space-y-3 p-4">
+        <h3 className="page-title text-lg">رکعات کی ترتیب</h3>
+        <div className="grid gap-3 md:grid-cols-4">
+          <label className="field">
+            <span>قسم</span>
+            <select value={uf.kind} onChange={(e) => setUf({ ...uf, kind: e.target.value })}>
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {kindLabels[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>تعداد</span>
+            <input dir="ltr" type="number" value={uf.count} onChange={(e) => setUf({ ...uf, count: Number(e.target.value) })} />
+          </label>
+          <label className="field">
+            <span>ترتیب</span>
+            <input dir="ltr" type="number" value={uf.order} onChange={(e) => setUf({ ...uf, order: Number(e.target.value) })} />
+          </label>
+          <label className="field">
+            <span>نوٹ</span>
+            <input value={uf.note} onChange={(e) => setUf({ ...uf, note: e.target.value })} />
+          </label>
         </div>
-        <input placeholder="note" value={uf.note} onChange={(e) => setUf({ ...uf, note: e.target.value })} />
         <div className="flex gap-2">
-          <button onClick={saveUnit} className="btn-gold">{editingUnit ? "Update" : "Add Unit"}</button>
-          {editingUnit && <button onClick={() => { setEditingUnit(null); setUf({ kind: "fard", count: 1, note: "", order: 0, fiqh: uf.fiqh }); }} className="btn-outline">Cancel</button>}
+          <button type="button" onClick={saveUnit} className="btn-gold">
+            <Plus size={18} strokeWidth={1.8} />
+            {editingUnit ? "تبدیل کریں" : "شامل کریں"}
+          </button>
+          {editingUnit && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingUnit(null);
+                setUf({ kind: "fard", count: 1, note: "", order: 0, fiqh: uf.fiqh });
+              }}
+              className="btn-outline"
+            >
+              منسوخ
+            </button>
+          )}
         </div>
-        <div className="space-y-1">
+
+        <div className="divide-y divide-[color:var(--border)]">
           {units.map((u) => (
-            <div key={u.id} className="flex items-center justify-between text-sm">
-              <span>{u.kind} · {u.count} {u.note ? `(${u.note})` : ""}</span>
-              <div className="flex gap-2">
-                <button onClick={() => { setUf({ ...u }); setEditingUnit(u.id); }} className="btn-outline text-xs">Edit</button>
-                <button onClick={() => delUnit(u.id)} className="btn-outline text-xs text-rose-400">Delete</button>
+            <div key={u.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span>
+                {kindLabels[u.kind] || u.kind} · <span className="font-inter" dir="ltr">{u.count}</span>
+                {u.note ? ` (${u.note})` : ""}
+              </span>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUf({ ...u });
+                    setEditingUnit(u.id);
+                  }}
+                  className="btn-outline px-3 text-xs"
+                >
+                  <Pencil size={14} strokeWidth={1.8} />
+                  ترمیم
+                </button>
+                <button type="button" onClick={() => delUnit(u.id)} className="btn-ghost px-2 text-[color:var(--danger)]" aria-label="حذف">
+                  <Trash2 size={15} strokeWidth={1.8} />
+                </button>
               </div>
             </div>
           ))}
+          {units.length === 0 && <p className="py-2 text-xs text-[color:var(--muted)]">کوئی رکعت درج نہیں ہے۔</p>}
         </div>
       </div>
 

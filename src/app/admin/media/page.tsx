@@ -1,54 +1,123 @@
 "use client";
 import { useEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
-
-const POSES = ["wudu_niyyah","wudu_bismillah","wudu_hands","wudu_mouth","wudu_nose","wudu_face","wudu_arms","wudu_head","wudu_ears","wudu_feet","wudu_dua","salah_niyyah","salah_takbir","salah_qiyam","salah_ruku","salah_qauma","salah_sajda","salah_jalsa","salah_qaida","salah_dua","salah_salam_right","salah_salam_left","jumuah_prep","jumuah_mosque","jumuah_khutba_listen","jumuah_minbar"];
+import { FIQH_OPTIONS, POSES, fiqhLabel, poseLabel } from "@/lib/mediaPoses";
+import { Images, Trash2, Upload, ShieldCheck } from "lucide-react";
 
 export default function AdminMedia() {
   const [items, setItems] = useState<any[]>([]);
-  const [form, setForm] = useState({ poseKey: POSES[0], fiqh: "hanafi", altUr: "" });
+  const [form, setForm] = useState({ poseKey: POSES[0].key, fiqh: "hanafi", altUr: "" });
   const [file, setFile] = useState<File | null>(null);
+  const [maleConfirmed, setMaleConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const load = () => fetch("/api/admin/media").then((r) => r.json()).then((d) => setItems(Array.isArray(d) ? d : []));
-  useEffect(() => { load(); }, []);
+  const load = () =>
+    fetch("/api/admin/media")
+      .then((r) => r.json())
+      .then((d) => setItems(Array.isArray(d) ? d : []));
+  useEffect(() => {
+    load();
+  }, []);
 
   const upload = async () => {
-    if (!file) return;
+    if (!file || !maleConfirmed) return;
+    setBusy(true);
     const fd = new FormData();
     fd.append("file", file);
     fd.append("poseKey", form.poseKey);
     fd.append("fiqh", form.fiqh);
     fd.append("altUr", form.altUr);
     await fetch("/api/admin/media", { method: "POST", body: fd });
+    setBusy(false);
     setFile(null);
+    setMaleConfirmed(false);
     load();
   };
 
   return (
     <AdminShell>
-      <h1 className="text-2xl font-bold text-[#E8C98F] mb-4">تصاویر (Media)</h1>
-      <div className="card p-4 space-y-2 mb-4">
-        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        <select value={form.poseKey} onChange={(e) => setForm({ ...form, poseKey: e.target.value })} className="bg-[#1A2250] border border-[#2B3578] rounded px-2 py-1 text-sm">
-          {POSES.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-        <select value={form.fiqh} onChange={(e) => setForm({ ...form, fiqh: e.target.value })} className="bg-[#1A2250] border border-[#2B3578] rounded px-2 py-1 text-sm">
-          <option value="hanafi">حنفی</option>
-          <option value="ahle_hadith">اہلِ حدیث</option>
-          <option value="ahle_tashee">اہلِ تشیع</option>
-        </select>
-        <input placeholder="altUr" value={form.altUr} onChange={(e) => setForm({ ...form, altUr: e.target.value })} />
-        <button onClick={upload} className="btn-gold">Upload Photo</button>
+      <h1 className="admin-title">تصاویر</h1>
+      <p className="admin-sub">صرف بالغ مرد کی تصویر۔ تصویر کے بغیر مرحلہ شائع نہیں ہوتا۔</p>
+
+      <div className="card space-y-3 p-4">
+        <div className="grid gap-3 md:grid-cols-3">
+          <label className="field">
+            <span>پوز (مرحلہ)</span>
+            <select value={form.poseKey} onChange={(e) => setForm({ ...form, poseKey: e.target.value })}>
+              {POSES.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>فقہ</span>
+            <select value={form.fiqh} onChange={(e) => setForm({ ...form, fiqh: e.target.value })}>
+              {FIQH_OPTIONS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>تصویر کی تفصیل (alt)</span>
+            <input value={form.altUr} onChange={(e) => setForm({ ...form, altUr: e.target.value })} />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="btn-outline cursor-pointer">
+            <Upload size={16} strokeWidth={1.8} />
+            {file ? file.name : "تصویر منتخب کریں"}
+            <input type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={maleConfirmed} onChange={(e) => setMaleConfirmed(e.target.checked)} />
+            یہ مرد کی تصویر ہے
+          </label>
+          <button type="button" onClick={upload} disabled={!file || !maleConfirmed || busy} className="btn-gold ms-auto disabled:opacity-40">
+            <ShieldCheck size={18} strokeWidth={1.8} />
+            {busy ? "اپلوڈ ہو رہی ہے…" : "اپلوڈ کریں"}
+          </button>
+        </div>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {items.map((m) => (
-          <div key={m.id} className="card p-2 space-y-1">
-            <img src={m.url} alt={m.altUr || ""} className="w-full aspect-[16/10] object-cover rounded-lg" loading="lazy" />
-            <div className="text-xs text-[#A8B0D0] truncate">{m.poseKey}</div>
-            <button onClick={async () => { await fetch(`/api/admin/media/${m.id}`, { method: "DELETE" }); load(); }} className="btn-outline text-xs w-full">Delete</button>
+          <div key={m.id} className="card overflow-hidden p-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={m.url} alt={m.altUr || poseLabel(m.poseKey)} loading="lazy" className="aspect-[16/10] w-full object-cover" />
+            <div className="space-y-2 p-3">
+              <div className="truncate text-sm font-semibold">{poseLabel(m.poseKey)}</div>
+              <div className="flex items-center gap-1">
+                <span className="admin-badge" data-tone="gold">
+                  {fiqhLabel(m.fiqh)}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await fetch(`/api/admin/media/${m.id}`, { method: "DELETE" });
+                    load();
+                  }}
+                  className="btn-ghost ms-auto px-2 text-[color:var(--danger)]"
+                  aria-label="حذف"
+                >
+                  <Trash2 size={15} strokeWidth={1.8} />
+                </button>
+              </div>
+            </div>
           </div>
         ))}
       </div>
+
+      {items.length === 0 && (
+        <div className="card mt-5 flex flex-col items-center gap-2 p-10 text-center text-sm text-[color:var(--muted)]">
+          <Images size={22} strokeWidth={1.8} />
+          کوئی تصویر نہیں ہے۔
+        </div>
+      )}
     </AdminShell>
   );
 }

@@ -1,42 +1,101 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Droplets,
+  Sunrise,
+  ScrollText,
+  BookOpen,
+  Heart,
+  Sparkles,
+  Hash,
+  Images,
+  Clock,
+  LogOut,
+  Lock,
+} from "lucide-react";
 
-const items = [
-  { href: "/admin", label: "ڈیش بورڈ" },
-  { href: "/admin/wudu", label: "وضو" },
-  { href: "/admin/salah", label: "نمازیں" },
-  { href: "/admin/jumuah", label: "جمعہ و خطبہ" },
-  { href: "/admin/media", label: "تصاویر" },
-  { href: "/admin/prayers", label: "نمازیں (Metadata)" },
-  { href: "/admin/duas", label: "Duas" },
-  { href: "/admin/azkar", label: "Azkar" },
-  { href: "/admin/tasbeeh", label: "Tasbeeh" },
-  { href: "/admin/khutba", label: "خطبہ" },
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> };
+type NavGroup = { group: string; items: NavItem[] };
+
+const groups: NavGroup[] = [
+  {
+    group: "مرکزی",
+    items: [{ href: "/admin", label: "ڈیش بورڈ", icon: LayoutDashboard }],
+  },
+  {
+    group: "مواد",
+    items: [
+      { href: "/admin/wudu", label: "وضو", icon: Droplets },
+      { href: "/admin/salah", label: "نمازیں", icon: Sunrise },
+      { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText },
+      { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen },
+      { href: "/admin/duas", label: "دعائیں", icon: Heart },
+      { href: "/admin/azkar", label: "اذکار", icon: Sparkles },
+      { href: "/admin/tasbeeh", label: "تسبیح", icon: Hash },
+    ],
+  },
+  {
+    group: "ذرائع",
+    items: [
+      { href: "/admin/media", label: "تصاویر", icon: Images },
+      { href: "/admin/prayers", label: "نمازوں کی معلومات", icon: Clock },
+    ],
+  },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/admin/login";
   };
+
+  const isActive = (href: string) =>
+    href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+
   return (
-    <div className="min-h-screen flex">
-      <aside className="w-56 bg-[#141B45] border-r border-[#2B3578] p-4 space-y-1">
-        <div className="font-nastaliq text-xl text-[#E8C98F] mb-4">ایڈمن</div>
-        {items.map((it) => (
-          <Link
-            key={it.href}
-            href={it.href}
-            className={`block px-3 py-2 rounded-lg text-sm ${pathname === it.href ? "bg-[#E8C98F] text-[#0F1535]" : "text-[#A8B0D0] hover:text-[#F4EFE6]"}`}
-          >
-            {it.label}
-          </Link>
-        ))}
-        <button onClick={logout} className="mt-4 w-full text-left px-3 py-2 rounded-lg text-sm text-rose-400">Logout</button>
+    <div className="admin-shell">
+      <aside className="admin-side">
+        <div className="mb-3 hidden items-center gap-3 px-1 lg:flex">
+          <span className="icon-tile" aria-hidden="true">
+            <Lock size={18} strokeWidth={1.8} />
+          </span>
+          <div className="min-w-0">
+            <div className="page-title text-lg">اصغری نماز</div>
+            <div className="eyebrow">admin panel</div>
+          </div>
+        </div>
+
+        <nav className="admin-nav no-scrollbar" aria-label="ایڈمن مینو">
+          {groups.map((g) => (
+            <div key={g.group} className="contents lg:block">
+              <div className="admin-group hidden lg:block">{g.group}</div>
+              {g.items.map((it) => (
+                <Link key={it.href} href={it.href} className="admin-link" data-active={isActive(it.href)}>
+                  <it.icon size={18} strokeWidth={1.8} />
+                  <span>{it.label}</span>
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="mt-3 hidden lg:block">
+          <div className="admin-locked">
+            <Lock size={14} strokeWidth={1.8} />
+            <span>صرف مرد کی آواز اور تصویر</span>
+          </div>
+          <button type="button" onClick={logout} className="admin-link mt-2 w-full text-[color:var(--danger)]">
+            <LogOut size={18} strokeWidth={1.8} />
+            <span>لاگ آؤٹ</span>
+          </button>
+        </div>
       </aside>
-      <main className="flex-1 p-6">{children}</main>
+
+      <main className="admin-main">{children}</main>
     </div>
   );
 }

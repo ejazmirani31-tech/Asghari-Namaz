@@ -1,8 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminShell from "@/components/AdminShell";
 import Link from "next/link";
+import AdminShell from "@/components/AdminShell";
+import { Droplets, Sunrise, ScrollText, BookOpen, Images, ChevronLeft } from "lucide-react";
+
+const tiles = [
+  { href: "/admin/wudu", label: "وضو کے مراحل", icon: Droplets },
+  { href: "/admin/salah", label: "نماز کے مراحل", icon: Sunrise },
+  { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText },
+  { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen },
+  { href: "/admin/media", label: "تصاویر", icon: Images },
+];
 
 export default function AdminHome() {
   const router = useRouter();
@@ -23,33 +32,57 @@ export default function AdminHome() {
       fetch("/api/admin/duas").then((r) => r.json()).catch(() => []),
       fetch("/api/admin/azkar").then((r) => r.json()).catch(() => []),
     ]).then(([s, p, d, a]) => {
-      setStats({ steps: Array.isArray(s) ? s.length : 0, prayers: Array.isArray(p) ? p.length : 0, duas: Array.isArray(d) ? d.length : 0, azkar: Array.isArray(a) ? a.length : 0 });
+      setStats({
+        steps: Array.isArray(s) ? s.length : 0,
+        prayers: Array.isArray(p) ? p.length : 0,
+        duas: Array.isArray(d) ? d.length : 0,
+        azkar: Array.isArray(a) ? a.length : 0,
+      });
     });
   }, []);
 
-  if (!user) return <div className="p-6 text-center text-[#A8B0D0]">Loading...</div>;
+  if (!user)
+    return (
+      <div className="admin-shell">
+        <div className="admin-main flex items-center justify-center">
+          <span className="muted text-sm">لوڈ ہو رہا ہے…</span>
+        </div>
+      </div>
+    );
+
+  const cards = [
+    { label: "مراحل", value: stats.steps },
+    { label: "نمازیں", value: stats.prayers },
+    { label: "دعائیں", value: stats.duas },
+    { label: "اذکار", value: stats.azkar },
+  ];
 
   return (
     <AdminShell>
-      <h1 className="text-2xl font-bold text-[#E8C98F] mb-4">ڈیش بورڈ</h1>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        {[
-          { label: "Steps", value: stats.steps },
-          { label: "Prayers", value: stats.prayers },
-          { label: "Duas", value: stats.duas },
-          { label: "Azkar", value: stats.azkar },
-        ].map((s) => (
+      <h1 className="admin-title">ڈیش بورڈ</h1>
+      <p className="admin-sub">خوش آمدید {user.email}</p>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {cards.map((s) => (
           <div key={s.label} className="card p-4">
-            <div className="text-sm text-[#A8B0D0]">{s.label}</div>
-            <div className="text-2xl font-bold text-[#F4EFE6]">{s.value}</div>
+            <div className="text-sm text-[color:var(--muted)]">{s.label}</div>
+            <div className="font-inter text-3xl font-bold text-[color:var(--gold)]">
+              {s.value}
+            </div>
           </div>
         ))}
       </div>
-      <div className="flex gap-3 flex-wrap">
-        <Link href="/admin/wudu" className="btn-gold">وضو مراحل</Link>
-        <Link href="/admin/salah" className="btn-gold">نماز مراحل</Link>
-        <Link href="/admin/jumuah" className="btn-gold">جمعہ</Link>
-        <Link href="/admin/khutba" className="btn-outline">خطبہ</Link>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {tiles.map((t) => (
+          <Link key={t.href} href={t.href} className="card card-hover flex items-center gap-3 p-4">
+            <span className="icon-tile">
+              <t.icon size={20} strokeWidth={1.8} />
+            </span>
+            <span className="font-semibold">{t.label}</span>
+            <ChevronLeft size={18} strokeWidth={1.8} className="ms-auto text-[color:var(--muted)]" />
+          </Link>
+        ))}
       </div>
     </AdminShell>
   );

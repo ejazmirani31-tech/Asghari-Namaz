@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Plus, Play, Trash2, Pencil, ImageOff, Check, Upload } from "lucide-react";
+import { FIQH_OPTIONS, poseLabel } from "@/lib/mediaPoses";
 
 type MediaOption = { id: string; url: string; poseKey: string | null; fiqh: string };
 type StepForm = {
@@ -18,8 +20,6 @@ type StepForm = {
   published: boolean;
 };
 type AdminStep = StepForm & { id: string; media: MediaOption | null };
-
-const textFields = ["titleUr", "titleEn", "titleSk", "textUr", "textEn", "textSk", "arabic", "tag", "audioUrl"] as const;
 
 const empty: StepForm = {
   order: 0,
@@ -41,19 +41,26 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
   const [fiqh, setFiqh] = useState("hanafi");
   const [mediaItems, setMediaItems] = useState<MediaOption[]>([]);
   const [items, setItems] = useState<AdminStep[]>([]);
-
-  useEffect(() => {
-    fetch("/api/admin/media").then((r) => r.json()).then((d) => setMediaItems(Array.isArray(d) ? d : []));
-  }, []);
+  const [open, setOpen] = useState(false);
   const [form, setForm] = useState<StepForm>({ ...empty });
   const [editing, setEditing] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/admin/media")
+      .then((r) => r.json())
+      .then((d) => setMediaItems(Array.isArray(d) ? d : []));
+  }, []);
 
   const load = () => {
     const params = new URLSearchParams({ section, fiqh });
     if (prayerKey) params.set("prayerKey", prayerKey);
-    fetch(`/api/admin/steps?${params.toString()}`).then((r) => r.json()).then((d) => setItems(Array.isArray(d) ? d : []));
+    fetch(`/api/admin/steps?${params.toString()}`)
+      .then((r) => r.json())
+      .then((d) => setItems(Array.isArray(d) ? d : []));
   };
-  useEffect(() => { load(); }, [fiqh, section, prayerKey]);
+  useEffect(() => {
+    load();
+  }, [fiqh, section, prayerKey]);
 
   const uploadAudio = async (file: File) => {
     const fd = new FormData();
@@ -85,13 +92,21 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
     const method = editing ? "PUT" : "POST";
     const url = editing ? `/api/admin/steps/${editing}` : "/api/admin/steps";
     await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    setForm({ ...empty });
+    setForm({ ...empty, order: form.order + 1 });
     setEditing(null);
+    setOpen(false);
     load();
   };
 
-  const edit = (it: AdminStep) => { setForm({ ...empty, ...it, tag: it.tag || "", mediaId: it.mediaId || "" }); setEditing(it.id); };
-  const del = async (id: string) => { await fetch(`/api/admin/steps/${id}`, { method: "DELETE" }); load(); };
+  const edit = (it: AdminStep) => {
+    setForm({ ...empty, ...it, tag: it.tag || "", mediaId: it.mediaId || "" });
+    setEditing(it.id);
+    setOpen(true);
+  };
+  const del = async (id: string) => {
+    await fetch(`/api/admin/steps/${id}`, { method: "DELETE" });
+    load();
+  };
   const update = async (id: string, data: Record<string, unknown>) => {
     await fetch(`/api/admin/steps/${id}`, {
       method: "PUT",
@@ -112,65 +127,256 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
     load();
   };
 
+  const selectedMedia = mediaItems.find((m) => m.id === form.mediaId);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 flex-wrap">
-        <label className="text-sm text-[#A8B0D0]">فقہ:</label>
-        <select value={fiqh} onChange={(e) => setFiqh(e.target.value)} className="bg-[#1A2250] border border-[#2B3578] rounded-full px-3 py-2 text-sm">
-          <option value="hanafi">حنفی</option>
-          <option value="ahle_hadith">اہلِ حدیث</option>
-          <option value="ahle_tashee">اہلِ تشیع</option>
-        </select>
-        <span className="text-sm text-[#A8B0D0]">{items.length} steps</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="seg w-full max-w-sm">
+          {FIQH_OPTIONS.map((f) => (
+            <button key={f.value} type="button" className="seg-btn" data-active={fiqh === f.value} onClick={() => setFiqh(f.value)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <span className="admin-badge font-inter" dir="ltr">
+          {items.length}
+        </span>
+        <button
+          type="button"
+          className="btn-gold ms-auto"
+          onClick={() => {
+            setEditing(null);
+            setForm({ ...empty, order: items.length + 1 });
+            setOpen((o) => !o);
+          }}
+        >
+          <Plus size={18} strokeWidth={1.8} />
+          نیا مرحلہ
+        </button>
       </div>
 
-      <div className="card p-4 space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <input placeholder="order" type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} />
-          <input placeholder="repetitions" type="number" value={form.repetitions} onChange={(e) => setForm({ ...form, repetitions: Number(e.target.value) })} />
+      {open && (
+        <div className="card animate-fade space-y-4 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="page-title text-lg">{editing ? "مرحلہ میں ترمیم" : "مرحلہ شامل کریں"}</h3>
+            <span className="admin-badge" data-tone="gold">
+              {FIQH_OPTIONS.find((f) => f.value === fiqh)?.label}
+            </span>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="field">
+              <span>عنوان (اردو)</span>
+              <input value={form.titleUr} onChange={(e) => setForm({ ...form, titleUr: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>عنوان (سرائیکی)</span>
+              <input value={form.titleSk} onChange={(e) => setForm({ ...form, titleSk: e.target.value })} />
+            </label>
+            <label className="field md:col-span-2">
+              <span>ہدایت (اردو)</span>
+              <textarea rows={3} value={form.textUr} onChange={(e) => setForm({ ...form, textUr: e.target.value })} />
+            </label>
+            <label className="field md:col-span-2">
+              <span>ہدایت (سرائیکی)</span>
+              <textarea rows={3} value={form.textSk} onChange={(e) => setForm({ ...form, textSk: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>Title (English)</span>
+              <input dir="ltr" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>Instruction (English)</span>
+              <input dir="ltr" value={form.textEn} onChange={(e) => setForm({ ...form, textEn: e.target.value })} />
+            </label>
+            <label className="field md:col-span-2">
+              <span>عربی ذکر</span>
+              <textarea
+                dir="rtl"
+                rows={3}
+                className="font-amiri text-lg"
+                value={form.arabic}
+                onChange={(e) => setForm({ ...form, arabic: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>ٹیگ (فرض / سنت / خاموشی)</span>
+              <input value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="field">
+                <span>ترتیب</span>
+                <input dir="ltr" type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} />
+              </label>
+              <label className="field">
+                <span>تکرار</span>
+                <input
+                  dir="ltr"
+                  type="number"
+                  value={form.repetitions}
+                  onChange={(e) => setForm({ ...form, repetitions: Number(e.target.value) })}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-[color:var(--muted)]">تصویر (مرد)</span>
+              {!form.mediaId && (
+                <span className="admin-badge" data-tone="danger">
+                  <ImageOff size={13} strokeWidth={1.8} />
+                  تصویر موجود نہیں
+                </span>
+              )}
+            </div>
+            <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto rounded-2xl border border-[color:var(--border)] p-2 sm:grid-cols-6">
+              {mediaItems.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setForm({ ...form, mediaId: m.id })}
+                  title={poseLabel(m.poseKey)}
+                  className={`relative overflow-hidden rounded-xl border-2 ${
+                    form.mediaId === m.id ? "border-[color:var(--gold)]" : "border-transparent"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.url} alt={poseLabel(m.poseKey)} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                  {form.mediaId === m.id && (
+                    <span className="absolute end-1 top-1 rounded-full bg-[color:var(--gold)] p-0.5 text-[#0F1535]">
+                      <Check size={12} strokeWidth={3} />
+                    </span>
+                  )}
+                </button>
+              ))}
+              {mediaItems.length === 0 && (
+                <p className="col-span-full p-3 text-center text-xs text-[color:var(--muted)]">
+                  پہلے تصاویر میں مرد کی تصویر اپلوڈ کریں۔
+                </p>
+              )}
+            </div>
+            {selectedMedia && <p className="text-xs text-[color:var(--muted)]">{poseLabel(selectedMedia.poseKey)}</p>}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+            <label className="field">
+              <span>آڈیو (مرد کی آواز)</span>
+              <input dir="ltr" placeholder="/uploads/..." value={form.audioUrl} onChange={(e) => setForm({ ...form, audioUrl: e.target.value })} />
+            </label>
+            <label className="btn-outline mt-5 cursor-pointer self-start">
+              <Upload size={16} strokeWidth={1.8} />
+              اپلوڈ
+              <input
+                type="file"
+                accept="audio/*"
+                hidden
+                onChange={(e) => e.target.files?.[0] && uploadAudio(e.target.files[0])}
+              />
+            </label>
+          </div>
+          {form.audioUrl && (
+            <div className="arabic-box flex items-center gap-2">
+              <Play size={16} strokeWidth={1.8} />
+              <audio src={form.audioUrl} controls className="w-full" />
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-[color:var(--border)] pt-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.published}
+                onChange={(e) => setForm({ ...form, published: e.target.checked })}
+                disabled={!form.mediaId}
+              />
+              شائع کریں
+            </label>
+            {!form.mediaId && <span className="text-xs text-[color:var(--danger)]">شائع کرنے کے لیے تصویر ضروری ہے</span>}
+            <div className="ms-auto flex gap-2">
+              <button type="button" onClick={save} className="btn-gold">
+                {editing ? "تبدیل محفوظ کریں" : "محفوظ کریں"}
+              </button>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() => {
+                  setEditing(null);
+                  setForm({ ...empty });
+                  setOpen(false);
+                }}
+              >
+                منسوخ
+              </button>
+            </div>
+          </div>
         </div>
-        {textFields.map((f) => (
-          <input key={f} placeholder={f} value={form[f]} onChange={(e) => setForm({ ...form, [f]: e.target.value })} />
-        ))}
-        <div className="flex gap-2 flex-wrap">
-          <select value={form.mediaId || ""} onChange={(e) => setForm({ ...form, mediaId: e.target.value })} className="bg-[#1A2250] border border-[#2B3578] rounded px-2 py-1 text-sm">
-            <option value="">— Media —</option>
-            {mediaItems.map((m) => <option key={m.id} value={m.id}>{m.poseKey || m.id} ({m.fiqh})</option>)}
-          </select>
-          <label className="btn-outline text-sm cursor-pointer">Audio <input type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && uploadAudio(e.target.files[0])} /></label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} disabled={!form.mediaId} /> Published</label>
-          {!form.mediaId && <span className="text-xs text-rose-400">تصویر موجود نہیں</span>}
-          <button onClick={save} className="btn-gold">{editing ? "Update" : "نیا مرحلہ"}</button>
-          {editing && <button onClick={() => { setEditing(null); setForm({ ...empty }); }} className="btn-outline">Cancel</button>}
-        </div>
-      </div>
+      )}
 
       <div className="space-y-2">
         {items.map((it, i) => (
-          <div key={it.id} className="card p-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+          <div key={it.id} className="card flex items-center justify-between gap-3 p-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="icon-tile h-9 w-9 rounded-xl font-inter text-sm" dir="ltr">
+                {it.order}
+              </span>
               {it.media?.url ? (
-                <img src={it.media.url} alt="" className="w-12 h-12 rounded-lg object-cover" />
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={it.media.url} alt="" loading="lazy" className="h-12 w-16 rounded-lg object-cover" />
               ) : (
-                <div className="w-12 h-12 rounded-lg bg-[#232C66] flex items-center justify-center">🕌</div>
+                <span className="flex h-12 w-16 items-center justify-center rounded-lg bg-[color:var(--photo)] text-[color:var(--muted)]">
+                  <ImageOff size={16} strokeWidth={1.8} />
+                </span>
               )}
               <div className="min-w-0">
-                <div className="font-semibold text-[#F4EFE6] truncate">{it.order}. {it.titleUr}</div>
-                <div className="text-xs text-[#A8B0D0] truncate">{it.tag || ""} {it.audioUrl ? "· audio" : ""}</div>
-                {!it.media && <div className="text-xs text-rose-400 mt-1">تصویر موجود نہیں</div>}
+                <div className="truncate font-semibold text-[color:var(--ink)]">{it.titleUr || "(بغیر عنوان)"}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  {it.tag && <span className="admin-badge" data-tone="gold">{it.tag}</span>}
+                  {it.audioUrl ? (
+                    <span className="admin-badge" data-tone="green">آڈیو</span>
+                  ) : (
+                    <span className="admin-badge" data-tone="danger">آڈیو نہیں</span>
+                  )}
+                  {!it.media && <span className="admin-badge" data-tone="danger">تصویر نہیں</span>}
+                </div>
               </div>
             </div>
-            <div className="flex gap-2 shrink-0">
-              <button onClick={() => move(it, -1)} disabled={i === 0} className="btn-outline text-xs px-2" aria-label="up">↑</button>
-              <button onClick={() => move(it, 1)} disabled={i === items.length - 1} className="btn-outline text-xs px-2" aria-label="down">↓</button>
-              <button onClick={() => togglePub(it)} disabled={!it.media} className={`text-xs px-2 py-1 rounded-full border ${it.published ? "border-emerald-500 text-emerald-400" : "border-[#2B3578] text-[#A8B0D0]"} disabled:opacity-40`}>
-                {it.published ? "Published" : "Draft"}
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => togglePub(it)}
+                disabled={!it.media}
+                className="admin-badge disabled:opacity-40"
+                data-tone={it.published ? "green" : undefined}
+              >
+                {it.published ? "شائع" : "مسودہ"}
               </button>
-              <button onClick={() => edit(it)} className="btn-outline text-xs">Edit</button>
-              <button onClick={() => del(it.id)} className="btn-outline text-xs text-rose-400">Delete</button>
+              <button type="button" onClick={() => move(it, -1)} disabled={i === 0} className="btn-ghost px-2" aria-label="اوپر">
+                ↑
+              </button>
+              <button
+                type="button"
+                onClick={() => move(it, 1)}
+                disabled={i === items.length - 1}
+                className="btn-ghost px-2"
+                aria-label="نیچے"
+              >
+                ↓
+              </button>
+              <button type="button" onClick={() => edit(it)} className="btn-outline px-3 text-xs">
+                <Pencil size={14} strokeWidth={1.8} />
+                ترمیم
+              </button>
+              <button type="button" onClick={() => del(it.id)} className="btn-ghost px-2 text-[color:var(--danger)]" aria-label="حذف">
+                <Trash2 size={16} strokeWidth={1.8} />
+              </button>
             </div>
           </div>
         ))}
+        {items.length === 0 && (
+          <div className="card p-8 text-center text-sm text-[color:var(--muted)]">اس فقہ میں کوئی مرحلہ نہیں ہے۔</div>
+        )}
       </div>
     </div>
   );
