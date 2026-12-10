@@ -49,6 +49,8 @@ export default function VoiceAssistant() {
     if (/(pichla|previous|back|پچھلا)/.test(cmd)) { window.dispatchEvent(new CustomEvent("voice:prev")); speak("Pichla marhala"); return; }
     if (/(dobara|repeat|دوبارہ)/.test(cmd)) { window.dispatchEvent(new CustomEvent("voice:repeat")); speak("Dobara suna rahe hain"); return; }
     if (/(urdu tarjuma|urdu translation|urdu sunao)/.test(cmd)) { window.dispatchEvent(new CustomEvent("voice:urdu")); speak("Urdu tarjuma"); return; }
+    if (/(arabi|arabic|عربی)/.test(cmd)) { window.dispatchEvent(new CustomEvent("voice:arabic")); speak("Arabi awaz"); return; }
+    if (/(sab sunao|sab sunain|sab play|play all|سب سنیں)/.test(cmd)) { window.dispatchEvent(new CustomEvent("voice:playall")); speak("Sab marhala suna rahe hain"); return; }
     if (/(play|chalao|شروع)/.test(cmd) && /(audio|awaz)/.test(cmd)) { window.dispatchEvent(new CustomEvent("voice:play")); return; }
 
     if (/(urdu language|set urdu|urdu karo)/.test(cmd)) { setLang("ur"); speak("Urdu zaban"); return; }

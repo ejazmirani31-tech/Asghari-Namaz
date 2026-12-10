@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang, pick } from "@/contexts/LanguageContext";
 import {
-  ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, Repeat, Bookmark,
+  ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, ListMusic, Bookmark,
 } from "lucide-react";
 
 export type Step = {
@@ -13,75 +13,216 @@ export type Step = {
   arabic?: string;
   tag?: string | null;
   audioUrl?: string;
+  audioUrlSk?: string;
+  audioUrlAr?: string;
   media?: { url: string; altUr?: string | null } | null;
   repetitions?: number;
 };
 
+type Voice = "ur" | "sk" | "ar";
+type PlayState = "idle" | "playing" | "paused";
+
+const VOICES: { key: Voice; label: string }[] = [
+  { key: "ur", label: "voiceUr" },
+  { key: "sk", label: "voiceSk" },
+  { key: "ar", label: "voiceAr" },
+];
+
+function audioSource(step: Step, voice: Voice) {
+  if (voice === "ar") return step.audioUrlAr || "";
+  if (voice === "sk") return step.audioUrlSk || step.audioUrl || "";
+  return step.audioUrl || "";
+}
+
+function speechText(step: Step, voice: Voice) {
+  if (voice === "ar") return step.arabic || step.textUr;
+  if (voice === "sk") return `${step.titleSk || step.titleUr}. ${step.textSk || step.textUr}`;
+  return `${step.titleUr}. ${step.textUr}`;
+}
+
 export default function StepViewer({ steps, heading }: { steps: Step[]; heading?: string }) {
   const { lang, t } = useLang();
   const [idx, setIdx] = useState(0);
+  const [voice, setVoice] = useState<Voice>(lang === "sk" ? "sk" : "ur");
+  const [state, setState] = useState<PlayState>("idle");
+  const [playAll, setPlayAll] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const tokenRef = useRef(0);
+  const cancelRef = useRef<(() => void) | null>(null);
 
   const step = steps[idx];
   const title = step ? pick(step, "title", lang) : "";
   const body = step ? pick(step, "text", lang) : "";
 
-  const speak = (text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "en" ? "en-US" : "ur-PK";
-    u.rate = 0.9;
-    window.speechSynthesis.speak(u);
-    setPlaying(true);
-    u.onend = () => setPlaying(false);
-  };
+  useEffect(() => {
+    setVoice(lang === "sk" ? "sk" : "ur");
+  }, [lang]);
 
-  const stopAudio = () => {
-    if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; }
+  const stop = () => {
+    tokenRef.current += 1;
+    cancelRef.current?.();
+    cancelRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-    setPlaying(false);
+    setState("idle");
+    setPlayAll(false);
   };
 
-  const playAudio = () => {
-    if (step?.audioUrl) {
-      if (!audioRef.current) audioRef.current = new Audio(step.audioUrl);
-      else audioRef.current.src = step.audioUrl;
-      audioRef.current.play();
-      setPlaying(true);
-      audioRef.current.onended = () => setPlaying(false);
-    } else {
-      speak(`${title}. ${body}${step?.arabic ? ". " + step.arabic : ""}`);
+  // Resolves true when the audio finished, false when stopped or failed.
+  const playOne = (target: Step, v: Voice) =>
+    new Promise<boolean>((resolve) => {
+      const token = tokenRef.current;
+      let done = false;
+      const finish = (ok: boolean) => {
+        if (done) return;
+        done = true;
+        cancelRef.current = null;
+        resolve(ok && tokenRef.current === token);
+      };
+      cancelRef.current = () => finish(false);
+
+      const src = audioSource(target, v);
+      if (src) {
+        const audio = audioRef.current ?? (audioRef.current = new Audio());
+        audio.onended = () => finish(true);
+        audio.onerror = () => finish(false);
+        audio.src = src;
+        audio.currentTime = 0;
+        audio
+          .play()
+          .then(() => setState("playing"))
+          .catch(() => finish(false));
+        return;
+      }
+
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        finish(false);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(speechText(target, v));
+      utterance.lang = v === "ar" ? "ar-SA" : "ur-PK";
+      utterance.rate = 0.9;
+      utterance.onend = () => finish(true);
+      utterance.onerror = () => finish(false);
+      window.speechSynthesis.speak(utterance);
+      setState("playing");
+
+      // Some browsers have no installed voices. Do not wait forever on them.
+      let misses = 0;
+      const watch = window.setInterval(() => {
+        if (done) {
+          window.clearInterval(watch);
+          return;
+        }
+        const speech = window.speechSynthesis;
+        if (!speech.speaking && !speech.pending && !speech.paused) {
+          misses += 1;
+          if (misses >= 2) {
+            window.clearInterval(watch);
+            finish(false);
+          }
+        } else {
+          misses = 0;
+        }
+      }, 800);
+    });
+
+  const runOne = async (i: number, v: Voice = voice) => {
+    const target = steps[i];
+    if (!target) return;
+    stop();
+    const token = tokenRef.current;
+    await playOne(target, v);
+    if (tokenRef.current === token) setState("idle");
+  };
+
+  const runAll = async (from: number, v: Voice = voice) => {
+    stop();
+    const token = tokenRef.current;
+    setPlayAll(true);
+    for (let i = from; i < steps.length; i++) {
+      if (tokenRef.current !== token) return;
+      setIdx(i);
+      const finished = await playOne(steps[i], v);
+      if (!finished || tokenRef.current !== token) break;
+    }
+    if (tokenRef.current === token) {
+      setPlayAll(false);
+      setState("idle");
     }
   };
 
-  const pauseAudio = () => {
-    if (audioRef.current) audioRef.current.pause();
-    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.pause();
-    setPlaying(false);
+  const togglePlay = () => {
+    if (state === "playing") {
+      if (audioRef.current && !audioRef.current.paused) audioRef.current.pause();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.pause();
+      setState("paused");
+      return;
+    }
+    if (state === "paused") {
+      const audio = audioRef.current;
+      if (audio && audio.src && audio.paused && audio.currentTime > 0) {
+        audio.play();
+        setState("playing");
+        return;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+        setState("playing");
+        return;
+      }
+      if (playAll) {
+        runAll(idx);
+        return;
+      }
+    }
+    runOne(idx);
+  };
+
+  const chooseVoice = (v: Voice) => {
+    stop();
+    setVoice(v);
+  };
+
+  const playArabic = () => {
+    stop();
+    setVoice("ar");
+    runOne(idx, "ar");
   };
 
   useEffect(() => {
-    const onNext = () => setIdx((i) => Math.min(steps.length - 1, i + 1));
-    const onPrev = () => setIdx((i) => Math.max(0, i - 1));
-    const onRepeat = () => { stopAudio(); playAudio(); };
-    const onPlay = () => playAudio();
-    const onUrdu = () => { if (step) speak(pick(step, "text", "ur") as string); };
+    const onNext = () => { stop(); setIdx((i) => Math.min(steps.length - 1, i + 1)); };
+    const onPrev = () => { stop(); setIdx((i) => Math.max(0, i - 1)); };
+    const onRepeat = () => runOne(idx);
+    const onPlay = () => togglePlay();
+    const onPlayAll = () => runAll(idx);
+    const onStop = () => stop();
+    const onUrdu = () => { stop(); setVoice("ur"); runOne(idx, "ur"); };
+    const onArabic = () => { stop(); setVoice("ar"); runOne(idx, "ar"); };
     window.addEventListener("voice:next", onNext);
     window.addEventListener("voice:prev", onPrev);
     window.addEventListener("voice:repeat", onRepeat);
     window.addEventListener("voice:play", onPlay);
+    window.addEventListener("voice:playall", onPlayAll);
+    window.addEventListener("voice:stop", onStop);
     window.addEventListener("voice:urdu", onUrdu);
+    window.addEventListener("voice:arabic", onArabic);
     return () => {
       window.removeEventListener("voice:next", onNext);
       window.removeEventListener("voice:prev", onPrev);
       window.removeEventListener("voice:repeat", onRepeat);
       window.removeEventListener("voice:play", onPlay);
+      window.removeEventListener("voice:playall", onPlayAll);
+      window.removeEventListener("voice:stop", onStop);
       window.removeEventListener("voice:urdu", onUrdu);
+      window.removeEventListener("voice:arabic", onArabic);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [steps.length, idx]);
+  }, [steps.length, idx, voice, state, playAll]);
 
   if (!steps.length) return <div className="p-6 text-center text-muted">No content</div>;
 
@@ -134,13 +275,43 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
             )}
           </div>
 
-          {step.arabic && <p className="arabic arabic-box mb-3">{step.arabic}</p>}
+          {step.arabic && (
+            <div className="arabic-box mb-3 flex items-start gap-2">
+              <p className="arabic flex-1">{step.arabic}</p>
+              <button
+                type="button"
+                onClick={playArabic}
+                aria-label={t("voiceAr")}
+                className="mt-1 flex h-9 w-9 flex-none items-center justify-center rounded-full border border-gold/45 text-gold transition-colors hover:bg-gold/10"
+              >
+                <Play className="h-4 w-4" />
+              </button>
+            </div>
+          )}
           <p className="mb-1 leading-8 text-ink/95">{body}</p>
 
+          {/* Voice choice */}
+          <div className="mt-4 flex items-center gap-2">
+            <span className="flex-none text-xs text-muted">{t("audioVoice")}</span>
+            <div className="seg flex-1">
+              {VOICES.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  className="seg-btn"
+                  data-active={voice === v.key}
+                  onClick={() => chooseVoice(v.key)}
+                >
+                  {t(v.label)}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Primary dock */}
-          <div className="mt-5 flex items-center gap-2">
+          <div className="mt-3 flex items-center gap-2">
             <button
-              onClick={() => setIdx((i) => Math.max(0, i - 1))}
+              onClick={() => { stop(); setIdx((i) => Math.max(0, i - 1)); }}
               disabled={idx === 0}
               aria-label={t("prev")}
               className="flex h-12 w-12 flex-none items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-gold/50 disabled:opacity-35"
@@ -149,20 +320,20 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
             </button>
 
             <button
-              onClick={() => (playing ? pauseAudio() : playAudio())}
-              aria-label={playing ? t("pause") : t("play")}
+              onClick={togglePlay}
+              aria-label={state === "playing" ? t("pause") : t("play")}
               className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-base font-bold transition-transform active:scale-[0.98] ${
-                playing
+                state === "playing"
                   ? "border border-gold/50 bg-gold/15 text-gold"
                   : "btn-gold"
               }`}
             >
-              {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-              {playing ? t("pause") : t("play")}
+              {state === "playing" ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+              {state === "playing" ? t("pause") : t("play")}
             </button>
 
             <button
-              onClick={() => setIdx((i) => Math.min(steps.length - 1, i + 1))}
+              onClick={() => { stop(); setIdx((i) => Math.min(steps.length - 1, i + 1)); }}
               disabled={idx === steps.length - 1}
               aria-label={t("next")}
               className="flex h-12 w-12 flex-none items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-gold/50 disabled:opacity-35"
@@ -173,13 +344,17 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
 
           {/* Secondary actions */}
           <div className="mt-2 grid grid-cols-3 gap-2">
-            <button onClick={() => { stopAudio(); playAudio(); }} className="btn-outline px-2 text-xs">
-              <Repeat className="h-4 w-4" /> {t("repeatAudio")}
+            <button
+              onClick={() => (playAll ? stop() : runAll(idx))}
+              className={`px-2 text-xs ${playAll ? "btn-gold" : "btn-outline"}`}
+            >
+              {playAll ? <Square className="h-4 w-4" /> : <ListMusic className="h-4 w-4" />}
+              {playAll ? t("stop") : t("playAll")}
             </button>
-            <button onClick={stopAudio} className="btn-outline px-2 text-xs">
+            <button onClick={stop} className="btn-outline px-2 text-xs">
               <Square className="h-4 w-4" /> {t("stop")}
             </button>
-            <button onClick={() => { setIdx(0); stopAudio(); }} className="btn-outline px-2 text-xs">
+            <button onClick={() => { stop(); setIdx(0); }} className="btn-outline px-2 text-xs">
               <RotateCcw className="h-4 w-4" /> {t("startAgain")}
             </button>
           </div>
@@ -191,7 +366,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
         {steps.map((s, i) => (
           <button
             key={s.id}
-            onClick={() => { setIdx(i); stopAudio(); }}
+            onClick={() => { stop(); setIdx(i); }}
             aria-label={`${t("step")} ${i + 1}`}
             aria-current={i === idx ? "step" : undefined}
             className={`h-2.5 rounded-full transition-all ${

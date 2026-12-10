@@ -15,6 +15,8 @@ type StepForm = {
   arabic: string;
   tag: string;
   audioUrl: string;
+  audioUrlSk: string;
+  audioUrlAr: string;
   mediaId: string;
   repetitions: number;
   published: boolean;
@@ -32,6 +34,8 @@ const empty: StepForm = {
   arabic: "",
   tag: "",
   audioUrl: "",
+  audioUrlSk: "",
+  audioUrlAr: "",
   mediaId: "",
   repetitions: 1,
   published: true,
@@ -62,12 +66,18 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
     load();
   }, [fiqh, section, prayerKey]);
 
-  const uploadAudio = async (file: File) => {
+  const audioFields = [
+    { key: "audioUrl" as const, label: "آڈیو (اردو آواز)" },
+    { key: "audioUrlSk" as const, label: "آڈیو (سرائیکی آواز)" },
+    { key: "audioUrlAr" as const, label: "آڈیو (عربی آواز)" },
+  ];
+
+  const uploadAudio = async (file: File, key: "audioUrl" | "audioUrlSk" | "audioUrlAr") => {
     const fd = new FormData();
     fd.append("file", file);
     const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
     const data = await res.json();
-    if (data.url) setForm((f) => ({ ...f, audioUrl: data.url }));
+    if (data.url) setForm((f) => ({ ...f, [key]: data.url }));
   };
 
   const save = async () => {
@@ -86,6 +96,8 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
       arabic: form.arabic,
       tag: form.tag || null,
       audioUrl: form.audioUrl,
+      audioUrlSk: form.audioUrlSk,
+      audioUrlAr: form.audioUrlAr,
       mediaId: form.mediaId || null,
       published: form.published && Boolean(form.mediaId),
     };
@@ -260,28 +272,39 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
             {selectedMedia && <p className="text-xs text-[color:var(--muted)]">{poseLabel(selectedMedia.poseKey)}</p>}
           </div>
 
-          <div className="grid gap-3 md:grid-cols-[1fr_auto]">
-            <label className="field">
-              <span>آڈیو (مرد کی آواز)</span>
-              <input dir="ltr" placeholder="/uploads/..." value={form.audioUrl} onChange={(e) => setForm({ ...form, audioUrl: e.target.value })} />
-            </label>
-            <label className="btn-outline mt-5 cursor-pointer self-start">
-              <Upload size={16} strokeWidth={1.8} />
-              اپلوڈ
-              <input
-                type="file"
-                accept="audio/*"
-                hidden
-                onChange={(e) => e.target.files?.[0] && uploadAudio(e.target.files[0])}
-              />
-            </label>
+          <div className="space-y-3">
+            {audioFields.map((af) => (
+              <div key={af.key} className="space-y-2">
+                <div className="grid gap-2 md:grid-cols-[1fr_auto]">
+                  <label className="field">
+                    <span>{af.label}</span>
+                    <input
+                      dir="ltr"
+                      placeholder="/uploads/..."
+                      value={form[af.key]}
+                      onChange={(e) => setForm({ ...form, [af.key]: e.target.value })}
+                    />
+                  </label>
+                  <label className="btn-outline mt-5 cursor-pointer self-start">
+                    <Upload size={16} strokeWidth={1.8} />
+                    اپلوڈ
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      hidden
+                      onChange={(e) => e.target.files?.[0] && uploadAudio(e.target.files[0], af.key)}
+                    />
+                  </label>
+                </div>
+                {form[af.key] && (
+                  <div className="arabic-box flex items-center gap-2">
+                    <Play size={16} strokeWidth={1.8} />
+                    <audio src={form[af.key]} controls className="w-full" />
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
-          {form.audioUrl && (
-            <div className="arabic-box flex items-center gap-2">
-              <Play size={16} strokeWidth={1.8} />
-              <audio src={form.audioUrl} controls className="w-full" />
-            </div>
-          )}
 
           <div className="flex flex-wrap items-center gap-3 border-t border-[color:var(--border)] pt-3">
             <label className="flex items-center gap-2 text-sm">
@@ -333,8 +356,12 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
                 <div className="truncate font-semibold text-[color:var(--ink)]">{it.titleUr || "(بغیر عنوان)"}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-1">
                   {it.tag && <span className="admin-badge" data-tone="gold">{it.tag}</span>}
-                  {it.audioUrl ? (
-                    <span className="admin-badge" data-tone="green">آڈیو</span>
+                  {it.audioUrl || it.audioUrlSk || it.audioUrlAr ? (
+                    <>
+                      {it.audioUrl && <span className="admin-badge" data-tone="green">اردو</span>}
+                      {it.audioUrlSk && <span className="admin-badge" data-tone="green">سرائیکی</span>}
+                      {it.audioUrlAr && <span className="admin-badge" data-tone="gold">عربی</span>}
+                    </>
                   ) : (
                     <span className="admin-badge" data-tone="danger">آڈیو نہیں</span>
                   )}

@@ -62,6 +62,8 @@ model Step {
   repetitions Int    @default(1)
   imageUrl  String   @default("")
   audioUrl  String   @default("")
+  audioUrlSk String  @default("")
+  audioUrlAr String  @default("")
   mediaId   String?
   media     Media?   @relation(fields: [mediaId], references: [id])
   published Boolean  @default(true)

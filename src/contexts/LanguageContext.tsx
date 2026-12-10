@@ -52,6 +52,11 @@ const dict: Dict = {
   tasbeeh: { ur: "تسبیح", en: "Tasbeeh", sk: "Tasbeeh" },
   count: { ur: "گنتی", en: "Count", sk: "Ginti" },
   reset: { ur: "ری سیٹ", en: "Reset", sk: "Reset" },
+  playAll: { ur: "سب سنیں", en: "Play all", sk: "Sab sunain" },
+  audioVoice: { ur: "آواز", en: "Voice", sk: "Awaz" },
+  voiceUr: { ur: "اردو", en: "Urdu", sk: "Urdu" },
+  voiceSk: { ur: "سرائیکی", en: "Saraiki", sk: "Saraiki" },
+  voiceAr: { ur: "عربی", en: "Arabic", sk: "Arabi" },
 };
 
 type Ctx = {
