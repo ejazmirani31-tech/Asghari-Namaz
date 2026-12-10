@@ -13,6 +13,7 @@ export default function AzkarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [voice, setVoice] = useState<"ur" | "ar" | "both" | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -29,27 +30,37 @@ export default function AzkarPage() {
     if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; }
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     setPlayingId(null);
+    setVoice(null);
   };
 
-  const playAzkar = (a: any) => {
+  const playAzkar = (a: any, v: "ur" | "ar" | "both" = "ur") => {
     stopAudio();
-    if (a.audioUrl) {
+    setVoice(v);
+    if (v === "ur" && a.audioUrl) {
       if (!audioRef.current) audioRef.current = new Audio(a.audioUrl);
       else audioRef.current.src = a.audioUrl;
       audioRef.current.play();
       setPlayingId(a.id);
-      audioRef.current.onended = () => setPlayingId(null);
-    } else {
-      const text = `${a.arabic || ""}. ${pick(a, "body", lang)}`;
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === "en" ? "en-US" : "ur-PK";
-        u.rate = 0.9;
-        window.speechSynthesis.speak(u);
-        setPlayingId(a.id);
-        u.onend = () => setPlayingId(null);
-      }
+      audioRef.current.onended = () => { setPlayingId(null); setVoice(null); };
+      return;
     }
+    const urduText = `${pick(a, "title", lang)}. ${pick(a, "body", lang)}`;
+    const arabicText = a.arabic || "";
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const say = (text: string, code: string, rate: number, next?: () => void) => {
+      if (!text.trim()) { next?.(); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = code;
+      u.rate = rate;
+      u.onend = () => { if (next) next(); else { setPlayingId(null); setVoice(null); } };
+      u.onerror = () => { setPlayingId(null); setVoice(null); };
+      window.speechSynthesis.speak(u);
+    };
+    const urCode = lang === "en" ? "en-US" : "ur-PK";
+    setPlayingId(a.id);
+    if (v === "ar") say(arabicText, "ar-SA", 0.85);
+    else if (v === "both") say(arabicText, "ar-SA", 0.85, () => say(urduText, urCode, 0.9));
+    else say(urduText, urCode, 0.9);
   };
 
   return (
@@ -72,11 +83,39 @@ export default function AzkarPage() {
             </div>
             {a.arabic && <p className="arabic arabic-box mb-2">{a.arabic}</p>}
             <p className="text-sm leading-8 text-ink/95">{pick(a, "body", lang)}</p>
-            <div className="mt-3 flex gap-2">
-              <button onClick={() => playAzkar(a)} className={`flex-1 text-sm ${playingId === a.id ? "btn-outline text-gold" : "btn-gold"}`}>
+            <div className="mt-3 seg mb-2">
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={playingId === a.id && voice === "ur"}
+                onClick={() => playAzkar(a, "ur")}
+              >
+                {t("voiceUr")}
+              </button>
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={playingId === a.id && voice === "ar"}
+                onClick={() => playAzkar(a, "ar")}
+                disabled={!a.arabic}
+              >
+                {t("voiceAr")}
+              </button>
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={playingId === a.id && voice === "both"}
+                onClick={() => playAzkar(a, "both")}
+                disabled={!a.arabic}
+              >
+                {t("voiceBoth")}
+              </button>
+            </div>
+            <div className="mt-1 flex gap-2">
+              <button onClick={() => playAzkar(a, voice ?? "ur")} className={`flex-1 text-sm ${playingId === a.id ? "btn-outline text-gold" : "btn-gold"}`}>
                 <Play className="h-4 w-4" /> {t("play")}
               </button>
-              <button onClick={() => { stopAudio(); playAzkar(a); }} aria-label={t("repeatAudio")} className="btn-outline px-3">
+              <button onClick={() => { stopAudio(); playAzkar(a, voice ?? "ur"); }} aria-label={t("repeatAudio")} className="btn-outline px-3">
                 <RotateCcw className="h-4 w-4" />
               </button>
               <button onClick={stopAudio} aria-label={t("stop")} className="btn-outline px-3">

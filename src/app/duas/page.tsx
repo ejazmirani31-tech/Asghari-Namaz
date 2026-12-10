@@ -11,6 +11,7 @@ export default function DuasPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [voice, setVoice] = useState<"ur" | "ar" | "both" | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -25,27 +26,37 @@ export default function DuasPage() {
     if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; }
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     setPlayingId(null);
+    setVoice(null);
   };
 
-  const playDua = (d: any) => {
+  const playDua = (d: any, v: "ur" | "ar" | "both" = "ur") => {
     stopAudio();
-    if (d.audioUrl) {
+    setVoice(v);
+    if (v === "ur" && d.audioUrl) {
       if (!audioRef.current) audioRef.current = new Audio(d.audioUrl);
       else audioRef.current.src = d.audioUrl;
       audioRef.current.play();
       setPlayingId(d.id);
-      audioRef.current.onended = () => setPlayingId(null);
-    } else {
-      const text = `${d.arabic || ""}. ${pick(d, "body", lang)}`;
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === "en" ? "en-US" : "ur-PK";
-        u.rate = 0.9;
-        window.speechSynthesis.speak(u);
-        setPlayingId(d.id);
-        u.onend = () => setPlayingId(null);
-      }
+      audioRef.current.onended = () => { setPlayingId(null); setVoice(null); };
+      return;
     }
+    const urduText = `${pick(d, "title", lang)}. ${pick(d, "body", lang)}`;
+    const arabicText = d.arabic || "";
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const say = (text: string, code: string, rate: number, next?: () => void) => {
+      if (!text.trim()) { next?.(); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = code;
+      u.rate = rate;
+      u.onend = () => { if (next) next(); else { setPlayingId(null); setVoice(null); } };
+      u.onerror = () => { setPlayingId(null); setVoice(null); };
+      window.speechSynthesis.speak(u);
+    };
+    const urCode = lang === "en" ? "en-US" : "ur-PK";
+    setPlayingId(d.id);
+    if (v === "ar") say(arabicText, "ar-SA", 0.85);
+    else if (v === "both") say(arabicText, "ar-SA", 0.85, () => say(urduText, urCode, 0.9));
+    else say(urduText, urCode, 0.9);
   };
 
   return (
@@ -82,11 +93,39 @@ export default function DuasPage() {
             {d.arabic && <p className="arabic arabic-box mb-2">{d.arabic}</p>}
             {d.translit && <p className="mb-2 font-inter text-xs leading-6 text-muted" dir="ltr">{d.translit}</p>}
             <p className="text-sm leading-8 text-ink/95">{pick(d, "body", lang)}</p>
-            <div className="mt-3 flex gap-2">
-              <button onClick={() => playDua(d)} className={`flex-1 text-sm ${playingId === d.id ? "btn-outline text-gold" : "btn-gold"}`}>
+            <div className="mt-3 seg mb-2">
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={playingId === d.id && voice === "ur"}
+                onClick={() => playDua(d, "ur")}
+              >
+                {t("voiceUr")}
+              </button>
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={playingId === d.id && voice === "ar"}
+                onClick={() => playDua(d, "ar")}
+                disabled={!d.arabic}
+              >
+                {t("voiceAr")}
+              </button>
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={playingId === d.id && voice === "both"}
+                onClick={() => playDua(d, "both")}
+                disabled={!d.arabic}
+              >
+                {t("voiceBoth")}
+              </button>
+            </div>
+            <div className="mt-1 flex gap-2">
+              <button onClick={() => playDua(d, voice ?? "ur")} className={`flex-1 text-sm ${playingId === d.id ? "btn-outline text-gold" : "btn-gold"}`}>
                 <Play className="h-4 w-4" /> {t("play")}
               </button>
-              <button onClick={() => { stopAudio(); playDua(d); }} aria-label={t("repeatAudio")} className="btn-outline px-3">
+              <button onClick={() => { stopAudio(); playDua(d, voice ?? "ur"); }} aria-label={t("repeatAudio")} className="btn-outline px-3">
                 <RotateCcw className="h-4 w-4" />
               </button>
               <button onClick={stopAudio} aria-label={t("stop")} className="btn-outline px-3">

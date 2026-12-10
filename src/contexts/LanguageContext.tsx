@@ -57,6 +57,7 @@ const dict: Dict = {
   voiceUr: { ur: "اردو", en: "Urdu", sk: "Urdu" },
   voiceSk: { ur: "سرائیکی", en: "Saraiki", sk: "Saraiki" },
   voiceAr: { ur: "عربی", en: "Arabic", sk: "Arabi" },
+  voiceBoth: { ur: "دونوں", en: "Both", sk: "Donon" },
 };
 
 type Ctx = {
