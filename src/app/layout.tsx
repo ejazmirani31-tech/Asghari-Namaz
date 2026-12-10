@@ -42,7 +42,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ur" dir="rtl" className={`${nastaliq.variable} ${amiri.variable} ${inter.variable}`}>
-      <body className="min-h-screen bg-[#0F1535] text-[#F4EFE6] antialiased">
+      <body className="min-h-screen bg-bg text-ink antialiased">
         <LanguageProvider>
           <FiqhProvider>
             {children}

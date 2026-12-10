@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang, pick } from "@/contexts/LanguageContext";
 import {
-  ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, Repeat,
+  ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, Repeat, Bookmark,
 } from "lucide-react";
 
 export type Step = {
@@ -83,54 +83,122 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steps.length, idx]);
 
-  if (!steps.length) return <div className="p-6 text-center text-[#A8B0D0]">No content</div>;
+  if (!steps.length) return <div className="p-6 text-center text-muted">No content</div>;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 animate-fade">
-      {heading && <h2 className="text-xl font-bold text-[#E8C98F] mb-4 font-nastaliq">{heading}</h2>}
-      <div className="card p-4">
-        <div className="text-sm text-[#A8B0D0] mb-2 font-inter">
-          {t("step")} {idx + 1} / {steps.length}
+    <div className="mx-auto w-full max-w-3xl px-4 py-5 animate-fade">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          {heading && <h2 className="page-title text-xl">{heading}</h2>}
+          <span className="eyebrow">{t("step")} {idx + 1}</span>
         </div>
-        {step.media?.url && (
-          <div className="w-full aspect-[16/10] rounded-[16px] overflow-hidden mb-4 bg-[#232C66]">
-            <img src={step.media.url} alt={step.media.altUr || title} className="w-full h-full object-cover" loading="lazy" />
-          </div>
-        )}
-        <div className="flex items-center gap-2 mb-2">
-          <h3 className="text-lg font-bold text-[#F4EFE6]">{title}</h3>
-          {step.tag && (
-            <span className="text-xs px-2 py-1 rounded-full border border-[#E8C98F] text-[#E8C98F]">{step.tag}</span>
-          )}
-        </div>
-        {step.arabic && <p className="arabic mb-3">{step.arabic}</p>}
-        <p className="text-[#F4EFE6] leading-7 mb-2">{body}</p>
-        {step.repetitions && step.repetitions > 1 && (
-          <div className="text-sm text-[#E8C98F] font-semibold mb-3 font-inter">
-            {step.repetitions} {t("repetitions")}
-          </div>
-        )}
+        <span className="chip font-inter" dir="ltr">{idx + 1} / {steps.length}</span>
+      </div>
 
-        <div className="flex flex-wrap gap-2 mt-4 items-center">
-          <button onClick={() => setIdx((i) => Math.max(0, i - 1))} disabled={idx === 0} aria-label={t("prev")} className="btn-outline flex items-center gap-1 disabled:opacity-40 text-sm">
-            <ChevronRight className="w-5 h-5" /> {t("prev")}
-          </button>
-          <button onClick={() => (playing ? pauseAudio() : playAudio())} aria-label={playing ? t("pause") : t("play")} className="w-14 h-14 rounded-full bg-[#E8C98F] text-[#0F1535] flex items-center justify-center">
-            {playing ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6" />}
-          </button>
-          <button onClick={() => setIdx((i) => Math.min(steps.length - 1, i + 1))} disabled={idx === steps.length - 1} aria-label={t("next")} className="btn-outline flex items-center gap-1 disabled:opacity-40 text-sm">
-            {t("next")} <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button onClick={stopAudio} aria-label={t("stop")} className="btn-outline flex items-center gap-1 text-sm">
-            <Square className="w-5 h-5" /> {t("stop")}
-          </button>
-          <button onClick={() => { stopAudio(); playAudio(); }} aria-label={t("repeatAudio")} className="btn-gold flex items-center gap-1 text-sm">
-            <Repeat className="w-5 h-5" /> {t("repeatAudio")}
-          </button>
-          <button onClick={() => { setIdx(0); stopAudio(); }} aria-label={t("startAgain")} className="btn-outline flex items-center gap-1 text-sm">
-            <RotateCcw className="w-5 h-5" /> {t("startAgain")}
-          </button>
+      <div className="card overflow-hidden">
+        {/* Media */}
+        <div className="relative aspect-[16/10] w-full bg-photo">
+          {step.media?.url ? (
+            <img
+              src={step.media.url}
+              alt={step.media.altUr || title}
+              className="h-full w-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-muted">
+              <Bookmark className="h-8 w-8 opacity-50" />
+            </div>
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0F1535] via-[#0F1535]/25 to-transparent" />
+          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+            <span className="chip chip-gold backdrop-blur">
+              {t("step")} <span className="font-inter" dir="ltr">{idx + 1}</span>
+            </span>
+            {step.tag && <span className="chip bg-surface/85 backdrop-blur">{step.tag}</span>}
+          </div>
         </div>
+
+        {/* Body */}
+        <div className="-mt-6 rounded-t-[24px] border-t border-line/70 bg-card px-4 pb-5 pt-4 sm:px-5">
+          <div className="progress mb-4">
+            <span style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
+          </div>
+
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <h3 className="font-nastaliq text-xl leading-9 text-ink">{title}</h3>
+            {step.repetitions && step.repetitions > 1 && (
+              <span className="chip chip-gold font-inter">
+                ×{step.repetitions} {t("repetitions")}
+              </span>
+            )}
+          </div>
+
+          {step.arabic && <p className="arabic arabic-box mb-3">{step.arabic}</p>}
+          <p className="mb-1 leading-8 text-ink/95">{body}</p>
+
+          {/* Primary dock */}
+          <div className="mt-5 flex items-center gap-2">
+            <button
+              onClick={() => setIdx((i) => Math.max(0, i - 1))}
+              disabled={idx === 0}
+              aria-label={t("prev")}
+              className="flex h-12 w-12 flex-none items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-gold/50 disabled:opacity-35"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+
+            <button
+              onClick={() => (playing ? pauseAudio() : playAudio())}
+              aria-label={playing ? t("pause") : t("play")}
+              className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-base font-bold transition-transform active:scale-[0.98] ${
+                playing
+                  ? "border border-gold/50 bg-gold/15 text-gold"
+                  : "btn-gold"
+              }`}
+            >
+              {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+              {playing ? t("pause") : t("play")}
+            </button>
+
+            <button
+              onClick={() => setIdx((i) => Math.min(steps.length - 1, i + 1))}
+              disabled={idx === steps.length - 1}
+              aria-label={t("next")}
+              className="flex h-12 w-12 flex-none items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-gold/50 disabled:opacity-35"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Secondary actions */}
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            <button onClick={() => { stopAudio(); playAudio(); }} className="btn-outline px-2 text-xs">
+              <Repeat className="h-4 w-4" /> {t("repeatAudio")}
+            </button>
+            <button onClick={stopAudio} className="btn-outline px-2 text-xs">
+              <Square className="h-4 w-4" /> {t("stop")}
+            </button>
+            <button onClick={() => { setIdx(0); stopAudio(); }} className="btn-outline px-2 text-xs">
+              <RotateCcw className="h-4 w-4" /> {t("startAgain")}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Step dots */}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+        {steps.map((s, i) => (
+          <button
+            key={s.id}
+            onClick={() => { setIdx(i); stopAudio(); }}
+            aria-label={`${t("step")} ${i + 1}`}
+            aria-current={i === idx ? "step" : undefined}
+            className={`h-2.5 rounded-full transition-all ${
+              i === idx ? "w-6 bg-gold" : "w-2.5 bg-line hover:bg-muted"
+            }`}
+          />
+        ))}
       </div>
     </div>
   );

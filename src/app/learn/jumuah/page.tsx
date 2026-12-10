@@ -6,7 +6,7 @@ import StepViewer from "@/components/StepViewer";
 import type { Step } from "@/components/StepViewer";
 import { useLang } from "@/contexts/LanguageContext";
 import { useFiqh } from "@/contexts/FiqhContext";
-import { Play, Square } from "lucide-react";
+import { Play, Square, Mic2 } from "lucide-react";
 
 export default function JumuahPage() {
   const { lang, t } = useLang();
@@ -42,49 +42,66 @@ export default function JumuahPage() {
     setPlaying(false);
   };
 
-  return (
-    <div className="min-h-screen pb-20">
-      <Header />
-      {loading ? (
-        <div className="p-6 text-center text-[#A8B0D0]">Loading...</div>
-      ) : (
-        <>
-          {steps.length === 0 ? (
-            <div className="max-w-3xl mx-auto px-4 py-12 text-center card mt-6">
-              <p className="text-xl text-[#E8C98F]">جلد آ رہا ہے</p>
-            </div>
-          ) : (
-            <StepViewer key={fiqh} steps={steps} heading="جمعہ و خطبہ" />
-          )}
+  if (loading) {
+    return (
+      <div className="min-h-screen pb-24">
+        <Header />
+        <div className="page space-y-3">
+          <div className="skeleton h-8 w-48" />
+          <div className="skeleton h-56 w-full" />
+          <div className="skeleton h-32 w-full" />
+        </div>
+        <BottomNav />
+      </div>
+    );
+  }
 
-          {/* Khutba block */}
-          <div className="max-w-3xl mx-auto px-4 py-6">
-            <div className="card p-4 space-y-3">
-              <h3 className="text-lg font-bold text-[#E8C98F]">خطبے کا متن</h3>
-              {khutba ? (
-                <>
-                  {khutba.arabic && <p className="arabic">{khutba.arabic}</p>}
-                  <p className="text-[#F4EFE6]">
-                    {lang === "en" ? (khutba.textEn || khutba.textUr) : lang === "sk" ? (khutba.textSk || khutba.textUr) : khutba.textUr}
-                  </p>
-                  {khutba.audioUrl && (
-                    <div className="flex gap-2">
-                      <button onClick={playKhutba} className="btn-outline flex items-center gap-1 text-sm">
-                        <Play className="w-4 h-4" /> {t("play")}
-                      </button>
-                      <button onClick={stopKhutba} className="btn-outline flex items-center gap-1 text-sm">
-                        <Square className="w-4 h-4" /> {t("stop")}
-                      </button>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="text-[#A8B0D0]">جلد آ رہا ہے</p>
-              )}
-            </div>
+  return (
+    <div className="min-h-screen pb-24">
+      <Header />
+      <div className="page pt-4">
+        <div className="mb-3 flex items-center gap-2 px-1">
+          <h1 className="page-title text-xl">جمعہ و خطبہ</h1>
+          <span className="chip chip-gold"><Mic2 className="h-3.5 w-3.5" /> Jumuah</span>
+        </div>
+
+        {steps.length === 0 ? (
+          <div className="card card-lit p-8 text-center">
+            <p className="text-lg text-gold">جلد آ رہا ہے</p>
           </div>
-        </>
-      )}
+        ) : (
+          <StepViewer key={fiqh} steps={steps} />
+        )}
+
+        {/* Khutba */}
+        <section className="card card-lit mt-5 overflow-hidden p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-nastaliq text-lg leading-9 text-gold">خطبے کا متن</h2>
+            <span className="chip">Khutba</span>
+          </div>
+
+          {khutba ? (
+            <>
+              {khutba.arabic && <p className="arabic arabic-box mb-3">{khutba.arabic}</p>}
+              <p className="text-sm leading-8 text-ink/95">
+                {lang === "en" ? (khutba.textEn || khutba.textUr) : lang === "sk" ? (khutba.textSk || khutba.textUr) : khutba.textUr}
+              </p>
+              {khutba.audioUrl && (
+                <div className="mt-4 flex gap-2">
+                  <button onClick={playKhutba} className={playing ? "btn-outline flex-1 text-sm" : "btn-gold flex-1 text-sm"}>
+                    <Play className="h-4 w-4" /> {t("play")}
+                  </button>
+                  <button onClick={stopKhutba} className="btn-outline flex-1 text-sm">
+                    <Square className="h-4 w-4" /> {t("stop")}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-muted">جلد آ رہا ہے</p>
+          )}
+        </section>
+      </div>
       <BottomNav />
     </div>
   );

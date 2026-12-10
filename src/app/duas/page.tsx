@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { useLang, pick } from "@/contexts/LanguageContext";
-import { Play, Square, RotateCcw } from "lucide-react";
+import { Play, Square, RotateCcw, Heart } from "lucide-react";
 
 export default function DuasPage() {
   const { lang, t } = useLang();
@@ -49,30 +49,51 @@ export default function DuasPage() {
   };
 
   return (
-    <div className="min-h-screen pb-20">
+    <div className="min-h-screen pb-24">
       <Header />
-      <main className="max-w-3xl mx-auto px-4 py-6 animate-fade space-y-4">
-        <h2 className="text-xl font-bold text-[#E8C98F]">{t("duas")}</h2>
-        {loading && <div className="text-center text-[#A8B0D0]">Loading...</div>}
-        {error && <div className="text-center text-rose-400">{error}</div>}
-        {duas.map((d) => (
-          <div key={d.id} className="card p-4">
-            <h3 className="font-bold text-[#F4EFE6] mb-2">{pick(d, "title", lang)}</h3>
-            {d.arabic && <p className="arabic mb-2">{d.arabic}</p>}
-            {d.translit && <p className="text-sm text-[#A8B0D0] mb-2">{d.translit}</p>}
-            <p className="text-[#F4EFE6]">{pick(d, "body", lang)}</p>
-            <div className="flex gap-2 mt-3">
-              <button onClick={() => playDua(d)} className="btn-outline flex items-center gap-1 text-sm">
-                <Play className="w-4 h-4" /> {t("play")}
+      <main className="page animate-fade space-y-3">
+        <div className="flex items-end justify-between gap-3 pt-1">
+          <div>
+            <span className="eyebrow">Duas</span>
+            <h1 className="page-title">{t("duas")}</h1>
+          </div>
+          {!loading && duas.length > 0 && <span className="chip"><span className="font-inter">{duas.length}</span> دعائیں</span>}
+        </div>
+
+        {loading && [0, 1, 2].map((i) => <div key={i} className="skeleton h-40 w-full" />)}
+
+        {error && (
+          <div className="card border-rose-400/40 p-4 text-center text-sm text-rose-300">{error}</div>
+        )}
+
+        {!loading && !error && duas.length === 0 && (
+          <div className="card card-lit p-8 text-center">
+            <span className="icon-tile mx-auto mb-3"><Heart className="h-5 w-5" /></span>
+            <p className="text-lg text-gold">جلد آ رہا ہے</p>
+          </div>
+        )}
+
+        {duas.map((d, i) => (
+          <article key={d.id} className="card p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="font-nastaliq text-lg leading-9 text-ink">{pick(d, "title", lang)}</h2>
+              <span className="chip font-inter">{String(i + 1).padStart(2, "0")}</span>
+            </div>
+            {d.arabic && <p className="arabic arabic-box mb-2">{d.arabic}</p>}
+            {d.translit && <p className="mb-2 font-inter text-xs leading-6 text-muted" dir="ltr">{d.translit}</p>}
+            <p className="text-sm leading-8 text-ink/95">{pick(d, "body", lang)}</p>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => playDua(d)} className={`flex-1 text-sm ${playingId === d.id ? "btn-outline text-gold" : "btn-gold"}`}>
+                <Play className="h-4 w-4" /> {t("play")}
               </button>
-              <button onClick={() => { stopAudio(); playDua(d); }} className="btn-gold flex items-center gap-1 text-sm">
-                <RotateCcw className="w-4 h-4" /> {t("repeatAudio")}
+              <button onClick={() => { stopAudio(); playDua(d); }} aria-label={t("repeatAudio")} className="btn-outline px-3">
+                <RotateCcw className="h-4 w-4" />
               </button>
-              <button onClick={stopAudio} className="btn-outline flex items-center gap-1 text-sm">
-                <Square className="w-4 h-4" /> {t("stop")}
+              <button onClick={stopAudio} aria-label={t("stop")} className="btn-outline px-3">
+                <Square className="h-4 w-4" />
               </button>
             </div>
-          </div>
+          </article>
         ))}
       </main>
       <BottomNav />

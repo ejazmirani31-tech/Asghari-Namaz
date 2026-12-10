@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/contexts/LanguageContext";
-import { Mic, MicOff } from "lucide-react";
+import { Mic, MicOff, X } from "lucide-react";
 
 export default function VoiceAssistant() {
   const router = useRouter();
@@ -11,6 +11,7 @@ export default function VoiceAssistant() {
   const [supported, setSupported] = useState(true);
   const [transcript, setTranscript] = useState("");
   const [permError, setPermError] = useState("");
+  const [open, setOpen] = useState(false);
   const recRef = useRef<any>(null);
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function VoiceAssistant() {
   const handleCommand = (raw: string) => {
     const cmd = raw.toLowerCase().replace(/[.,!?]/g, " ").trim();
     setTranscript(raw);
+    setOpen(true);
     const nav = (path: string, msg: string) => { router.push(path); speak(msg); };
 
     if (/(home|ہوم|ghar|home par)/.test(cmd)) { nav("/", "Home par jaa rahe hain"); return; }
@@ -93,28 +95,51 @@ export default function VoiceAssistant() {
 
   if (!supported) {
     return (
-              <div className="fixed bottom-4 right-4 z-40 card p-3 text-xs text-[#A8B0D0] max-w-[200px]">
+      <div className="fixed bottom-24 left-4 z-40 max-w-[200px] rounded-2xl border border-line/90 bg-surface/95 px-3 py-2 text-xs text-muted backdrop-blur">
         {t("notSupported")}
       </div>
     );
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
-      {transcript && (
-        <div className="card px-3 py-2 text-xs max-w-[240px]">{transcript}</div>
+    <div
+      className="fixed left-4 z-40 flex flex-col items-start gap-2"
+      style={{ bottom: "calc(5.1rem + env(safe-area-inset-bottom))" }}
+    >
+      {open && (transcript || permError) && (
+        <div className="relative max-w-[240px] rounded-2xl border border-line/90 bg-surface/95 px-3 py-2 text-xs shadow-2xl backdrop-blur">
+          <button
+            onClick={() => { setOpen(false); setTranscript(""); setPermError(""); }}
+            className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-card text-muted"
+            aria-label={t("cancel")}
+          >
+            <X className="h-3 w-3" />
+          </button>
+          {transcript && <p className="text-ink">{transcript}</p>}
+          {permError && <p className="text-rose-300">{permError}</p>}
+        </div>
       )}
-      {permError && (
-        <div className="card px-3 py-2 text-xs max-w-[240px] text-rose-400">{permError}</div>
+
+      {listening && (
+        <div className="rounded-full border border-gold/40 bg-card/95 px-3 py-1 text-[0.7rem] text-gold backdrop-blur">
+          {t("listening")}
+        </div>
       )}
+
       <button
         onClick={listening ? stop : start}
-        className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg text-[#0F1535] ${listening ? "bg-rose-500 animate-pulse text-white" : "bg-[#E8C98F]"}`}
+        className="relative flex h-12 w-12 items-center justify-center rounded-full text-[#1A1206] shadow-[0_18px_40px_-18px_rgba(232,201,143,0.9)] transition-transform active:scale-95"
+        style={{
+          background: listening
+            ? "linear-gradient(135deg,#e11d48,#be123c)"
+            : "linear-gradient(135deg,#F5E1BC,#E8C98F 55%,#D9B87A)",
+        }}
         aria-label={t("voice")}
+        aria-pressed={listening}
       >
-        {listening ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
+        {listening && <span className="absolute inset-0 animate-ping rounded-full bg-rose-400/30" />}
+        {listening ? <MicOff className="relative h-5 w-5" /> : <Mic className="relative h-5 w-5" />}
       </button>
-      {listening && <div className="text-xs text-[#E8C98F]">{t("listening")}</div>}
     </div>
   );
 }

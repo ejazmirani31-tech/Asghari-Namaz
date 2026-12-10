@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { useLang, pick } from "@/contexts/LanguageContext";
-import { Play, Square, RotateCcw } from "lucide-react";
+import { Play, Square, RotateCcw, Sparkles, Plus } from "lucide-react";
 
 export default function AzkarPage() {
   const { lang, t } = useLang();
@@ -53,46 +53,74 @@ export default function AzkarPage() {
   };
 
   return (
-    <div className="min-h-screen pb-20">
+    <div className="min-h-screen pb-24">
       <Header />
-      <main className="max-w-3xl mx-auto px-4 py-6 animate-fade space-y-4">
-        <h2 className="text-xl font-bold text-[#E8C98F]">{t("azkar")}</h2>
-        {loading && <div className="text-center text-[#A8B0D0]">Loading...</div>}
-        {error && <div className="text-center text-rose-400">{error}</div>}
-        {azkar.map((a) => (
-          <div key={a.id} className="card p-4">
-            <h3 className="font-bold text-[#F4EFE6] mb-2">{pick(a, "title", lang)}</h3>
-            {a.arabic && <p className="arabic mb-2">{a.arabic}</p>}
-            <p className="text-[#F4EFE6]">{pick(a, "body", lang)}</p>
-            <div className="text-sm text-[#E8C98F] mt-1">{t("count")}: {a.count}</div>
-            <div className="flex gap-2 mt-3">
-              <button onClick={() => playAzkar(a)} className="btn-outline flex items-center gap-1 text-sm">
-                <Play className="w-4 h-4" /> {t("play")}
+      <main className="page animate-fade space-y-3">
+        <div className="pt-1">
+          <span className="eyebrow">Azkar</span>
+          <h1 className="page-title">{t("azkar")}</h1>
+        </div>
+
+        {loading && [0, 1, 2].map((i) => <div key={i} className="skeleton h-36 w-full" />)}
+        {error && <div className="card border-rose-400/40 p-4 text-center text-sm text-rose-300">{error}</div>}
+
+        {azkar.map((a, i) => (
+          <article key={a.id} className="card p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="font-nastaliq text-lg leading-9 text-ink">{pick(a, "title", lang)}</h2>
+              <span className="chip">{t("count")} <span className="font-inter">{a.count}</span></span>
+            </div>
+            {a.arabic && <p className="arabic arabic-box mb-2">{a.arabic}</p>}
+            <p className="text-sm leading-8 text-ink/95">{pick(a, "body", lang)}</p>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => playAzkar(a)} className={`flex-1 text-sm ${playingId === a.id ? "btn-outline text-gold" : "btn-gold"}`}>
+                <Play className="h-4 w-4" /> {t("play")}
               </button>
-              <button onClick={() => { stopAudio(); playAzkar(a); }} className="btn-gold flex items-center gap-1 text-sm">
-                <RotateCcw className="w-4 h-4" /> {t("repeatAudio")}
+              <button onClick={() => { stopAudio(); playAzkar(a); }} aria-label={t("repeatAudio")} className="btn-outline px-3">
+                <RotateCcw className="h-4 w-4" />
               </button>
-              <button onClick={stopAudio} className="btn-outline flex items-center gap-1 text-sm">
-                <Square className="w-4 h-4" /> {t("stop")}
+              <button onClick={stopAudio} aria-label={t("stop")} className="btn-outline px-3">
+                <Square className="h-4 w-4" />
               </button>
             </div>
-          </div>
+            <span className="sr-only">{i + 1}</span>
+          </article>
         ))}
-        <h2 className="text-xl font-bold text-[#E8C98F] mt-6">{t("tasbeeh")}</h2>
+
+        <div className="flex items-center gap-2 px-1 pt-3">
+          <Sparkles className="h-4 w-4 text-gold" />
+          <h2 className="text-base font-bold text-gold">{t("tasbeeh")}</h2>
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-line" />
+        </div>
+
         {tasbeeh.map((tb) => {
           const c = counts[tb.id] || 0;
+          const pct = Math.min(100, tb.target ? (c / tb.target) * 100 : 0);
           return (
-            <div key={tb.id} className="card p-4 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-[#F4EFE6]">{pick(tb, "name", lang)}</div>
-                <div className="arabic text-base">{tb.arabic}</div>
-                <div className="text-sm text-[#A8B0D0]">{c} / {tb.target}</div>
+            <article key={tb.id} className="card p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-nastaliq text-lg leading-9 text-ink">{pick(tb, "name", lang)}</div>
+                  {tb.arabic && <div className="arabic text-lg">{tb.arabic}</div>}
+                  <div className="mt-1 font-inter text-xs text-muted">{c} / {tb.target}</div>
+                </div>
+                <div className="flex flex-none items-center gap-2">
+                  <button
+                    onClick={() => setCounts((p) => ({ ...p, [tb.id]: c + 1 }))}
+                    aria-label={`${pick(tb, "name", lang)} +1`}
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-gold text-[#1A1206] shadow-[0_12px_26px_-16px_rgba(232,201,143,0.9)] transition-transform active:scale-95"
+                  >
+                    <Plus className="h-6 w-6" />
+                  </button>
+                  <button onClick={() => setCounts((p) => ({ ...p, [tb.id]: 0 }))} className="btn-outline px-3 text-xs">
+                    {t("reset")}
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => setCounts((p) => ({ ...p, [tb.id]: c + 1 }))} className="btn-primary">+</button>
-                <button onClick={() => setCounts((p) => ({ ...p, [tb.id]: 0 }))} className="btn-outline">{t("reset")}</button>
+              <div className="progress mt-3">
+                <span style={{ width: `${pct}%` }} />
               </div>
-            </div>
+            </article>
           );
         })}
       </main>
