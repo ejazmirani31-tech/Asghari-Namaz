@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Header from "@/components/Header";
+import BottomNav from "@/components/BottomNav";
 import { useLang, pick } from "@/contexts/LanguageContext";
 import { Play, Square, RotateCcw } from "lucide-react";
 
@@ -52,18 +53,18 @@ export default function AzkarPage() {
   };
 
   return (
-    <div>
+    <div className="min-h-screen pb-20">
       <Header />
       <main className="max-w-3xl mx-auto px-4 py-6 animate-fade space-y-4">
-        <h2 className="text-xl font-bold text-emerald-700">{t("azkar")}</h2>
-        {loading && <div className="text-center text-slate-500">Loading...</div>}
-        {error && <div className="text-center text-rose-600">{error}</div>}
+        <h2 className="text-xl font-bold text-[#E8C98F]">{t("azkar")}</h2>
+        {loading && <div className="text-center text-[#A8B0D0]">Loading...</div>}
+        {error && <div className="text-center text-rose-400">{error}</div>}
         {azkar.map((a) => (
-          <div key={a.id} className="glass-card p-4">
-            <h3 className="font-bold text-emerald-700 mb-2">{pick(a, "title", lang)}</h3>
+          <div key={a.id} className="card p-4">
+            <h3 className="font-bold text-[#F4EFE6] mb-2">{pick(a, "title", lang)}</h3>
             {a.arabic && <p className="arabic mb-2">{a.arabic}</p>}
-            <p className="text-slate-700">{pick(a, "body", lang)}</p>
-            <div className="text-sm text-amber-600 mt-1">{t("count")}: {a.count}</div>
+            <p className="text-[#F4EFE6]">{pick(a, "body", lang)}</p>
+            <div className="text-sm text-[#E8C98F] mt-1">{t("count")}: {a.count}</div>
             <div className="flex gap-2 mt-3">
               <button onClick={() => playAzkar(a)} className="btn-outline flex items-center gap-1 text-sm">
                 <Play className="w-4 h-4" /> {t("play")}
@@ -77,15 +78,15 @@ export default function AzkarPage() {
             </div>
           </div>
         ))}
-        <h2 className="text-xl font-bold text-emerald-700 mt-6">{t("tasbeeh")}</h2>
+        <h2 className="text-xl font-bold text-[#E8C98F] mt-6">{t("tasbeeh")}</h2>
         {tasbeeh.map((tb) => {
           const c = counts[tb.id] || 0;
           return (
-            <div key={tb.id} className="glass-card p-4 flex items-center justify-between">
+            <div key={tb.id} className="card p-4 flex items-center justify-between">
               <div>
-                <div className="font-bold text-emerald-700">{pick(tb, "name", lang)}</div>
+                <div className="font-bold text-[#F4EFE6]">{pick(tb, "name", lang)}</div>
                 <div className="arabic text-base">{tb.arabic}</div>
-                <div className="text-sm text-slate-500">{c} / {tb.target}</div>
+                <div className="text-sm text-[#A8B0D0]">{c} / {tb.target}</div>
               </div>
               <div className="flex gap-2">
                 <button onClick={() => setCounts((p) => ({ ...p, [tb.id]: c + 1 }))} className="btn-primary">+</button>
@@ -95,6 +96,7 @@ export default function AzkarPage() {
           );
         })}
       </main>
+      <BottomNav />
     </div>
   );
 }

@@ -1,15 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-
-async function guard() {
-  const s = await getSession();
-  if (!s || s.role !== "SUPER_ADMIN") return null;
-  return s;
-}
+import { requireSuperAdmin } from "@/lib/auth";
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await guard())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   const data = await req.json();
   const prayer = await prisma.prayer.update({ where: { id }, data });
@@ -17,7 +11,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await guard())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   await prisma.prayer.delete({ where: { id } });
   return NextResponse.json({ ok: true });

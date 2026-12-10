@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import AdminShell from "@/components/AdminShell";
 
 const empty = { order: 0, titleUr: "", titleEn: "", titleSk: "", arabic: "", translit: "", bodyUr: "", bodyEn: "", bodySk: "", audioUrl: "", category: "daily" };
 
@@ -26,12 +26,9 @@ export default function AdminDuas() {
   const del = async (id: string) => { await fetch(`/api/admin/duas/${id}`, { method: "DELETE" }); load(); };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b px-4 py-3 flex items-center justify-between">
-        <Link href="/admin" className="text-emerald-700 font-bold">← Admin</Link>
-        <h1 className="font-bold">Duas</h1>
-      </header>
-      <main className="max-w-5xl mx-auto px-4 py-6 space-y-4">
+    <AdminShell>
+      <h1 className="text-2xl font-bold text-[#E8C98F] mb-4">Duas</h1>
+      <div className="space-y-4">
         <div className="glass-card p-4 space-y-2">
           {Object.keys(empty).map((f) => (
             <input key={f} placeholder={f} value={form[f]} onChange={(e) => setForm({ ...form, [f]: f === "order" ? Number(e.target.value) : e.target.value })} className="w-full border rounded px-2 py-1" />
@@ -53,7 +50,7 @@ export default function AdminDuas() {
             </div>
           ))}
         </div>
-      </main>
-    </div>
+      </div>
+    </AdminShell>
   );
 }

@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireSuperAdmin } from "@/lib/auth";
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  const step = await prisma.step.findUnique({ where: { id }, include: { media: true } });
+  if (!step) return NextResponse.json({ error: "not found" }, { status: 404 });
+  return NextResponse.json(step);
+}
+
+export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  const data = await req.json();
+  if (data.published) {
+    const current = await prisma.step.findUnique({ where: { id }, select: { mediaId: true } });
+    if (!current) return NextResponse.json({ error: "not found" }, { status: 404 });
+    const mediaId = "mediaId" in data ? data.mediaId : current.mediaId;
+    if (!mediaId) return NextResponse.json({ error: "photo required" }, { status: 400 });
+  }
+  const step = await prisma.step.update({ where: { id }, data, include: { media: true } });
+  return NextResponse.json(step);
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  await prisma.step.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}

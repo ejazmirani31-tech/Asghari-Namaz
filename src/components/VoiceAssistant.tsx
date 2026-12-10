@@ -93,7 +93,7 @@ export default function VoiceAssistant() {
 
   if (!supported) {
     return (
-      <div className="fixed bottom-4 right-4 z-40 glass-card p-3 text-xs text-slate-500 max-w-[200px]">
+              <div className="fixed bottom-4 right-4 z-40 card p-3 text-xs text-[#A8B0D0] max-w-[200px]">
         {t("notSupported")}
       </div>
     );
@@ -102,19 +102,19 @@ export default function VoiceAssistant() {
   return (
     <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
       {transcript && (
-        <div className="glass-card px-3 py-2 text-xs max-w-[240px]">{transcript}</div>
+        <div className="card px-3 py-2 text-xs max-w-[240px]">{transcript}</div>
       )}
       {permError && (
-        <div className="glass-card px-3 py-2 text-xs max-w-[240px] text-rose-600">{permError}</div>
+        <div className="card px-3 py-2 text-xs max-w-[240px] text-rose-400">{permError}</div>
       )}
       <button
         onClick={listening ? stop : start}
-        className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg text-white ${listening ? "bg-rose-500 animate-pulse" : "bg-gradient-to-br from-emerald-600 to-sky-500"}`}
+        className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg text-[#0F1535] ${listening ? "bg-rose-500 animate-pulse text-white" : "bg-[#E8C98F]"}`}
         aria-label={t("voice")}
       >
         {listening ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
       </button>
-      {listening && <div className="text-xs text-emerald-600">{t("listening")}</div>}
+      {listening && <div className="text-xs text-[#E8C98F]">{t("listening")}</div>}
     </div>
   );
 }

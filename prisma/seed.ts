@@ -4,52 +4,39 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 const wuduSteps = [
-  { order: 1, titleUr: "نیت", titleEn: "Intention", bodyUr: "دل میں وضو کی نیت کریں۔", bodyEn: "Make intention in heart.", arabic: "", repetitions: 1 },
-  { order: 2, titleUr: "بسم اللہ", titleEn: "Bismillah", bodyUr: "بسم اللہ پڑھیں اور ہاتھ دھونا شروع کریں۔", bodyEn: "Say Bismillah and begin.", arabic: "بِسْمِ اللّٰهِ", repetitions: 1 },
-  { order: 3, titleUr: "ہاتھ دھونا", titleEn: "Wash hands", bodyUr: "دونوں ہاتھ کلائیوں تک تین بار دھوئیں۔", bodyEn: "Wash both hands up to wrists three times.", arabic: "", repetitions: 3 },
-  { order: 4, titleUr: "کلی کرنا", titleEn: "Rinse mouth", bodyUr: "تین بار کلی کریں۔", bodyEn: "Rinse mouth three times.", arabic: "", repetitions: 3 },
-  { order: 5, titleUr: "ناک صاف کرنا", titleEn: "Clean nose", bodyUr: "تین بار ناک میں پانی ڈال کر صاف کریں۔", bodyEn: "Clean nose three times.", arabic: "", repetitions: 3 },
-  { order: 6, titleUr: "چہرہ دھونا", titleEn: "Wash face", bodyUr: "چہرہ (کانوں کے درمیان سے ٹھوڑی تک) تین بار دھوئیں۔", bodyEn: "Wash face three times.", arabic: "", repetitions: 3 },
-  { order: 7, titleUr: "ہاتھ دھونا (بازوؤں تک)", titleEn: "Wash arms", bodyUr: "پہلے دائیں پھر بائیں بازو کہنیوں تک تین بار دھوئیں۔", bodyEn: "Wash arms to elbows three times, right then left.", arabic: "", repetitions: 3 },
-  { order: 8, titleUr: "سر کا مسح", titleEn: "Wipe head", bodyUr: "سر کا مسح ایک بار کریں۔", bodyEn: "Wipe head once.", arabic: "", repetitions: 1 },
-  { order: 9, titleUr: "کانوں کا مسح", titleEn: "Wipe ears", bodyUr: "کانوں کا مسح ایک بار کریں۔", bodyEn: "Wipe ears once.", arabic: "", repetitions: 1 },
-  { order: 10, titleUr: "پاؤں دھونا", titleEn: "Wash feet", bodyUr: "پہلے دائیں پھر بائیں پاؤں ٹخنوں تک تین بار دھوئیں۔", bodyEn: "Wash feet to ankles three times, right then left.", arabic: "", repetitions: 3 },
-  { order: 11, titleUr: "وضو کے بعد دعا", titleEn: "Dua after Wudu", bodyUr: "وضو کے بعد یہ دعا پڑھیں۔", bodyEn: "Recite dua after wudu.", arabic: "أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ", repetitions: 1 },
+  { order: 1, titleUr: "نیت", titleEn: "Intention", textUr: "دل میں وضو کی نیت کریں۔", textEn: "Make intention in heart.", tag: null, img: "/images/wudu/01_niyyah.jpg" },
+  { order: 2, titleUr: "بسم اللہ", titleEn: "Bismillah", textUr: "بسم اللہ پڑھیں اور ہاتھ دھونا شروع کریں۔", textEn: "Say Bismillah and begin.", arabic: "بِسْمِ اللّٰهِ", img: "/images/wudu/02_hands.jpg" },
+  { order: 3, titleUr: "ہاتھ دھونا", titleEn: "Wash hands", textUr: "دونوں ہاتھ کلائیوں تک تین بار دھوئیں۔", textEn: "Wash both hands up to wrists three times.", img: "/images/wudu/02_hands.jpg", reps: 3 },
+  { order: 4, titleUr: "کلی کرنا", titleEn: "Rinse mouth", textUr: "تین بار کلی کریں۔", textEn: "Rinse mouth three times.", img: "/images/wudu/03_mouth.jpg", reps: 3 },
+  { order: 5, titleUr: "ناک صاف کرنا", titleEn: "Clean nose", textUr: "تین بار ناک میں پانی ڈال کر صاف کریں۔", textEn: "Clean nose three times.", img: "/images/wudu/07_nose.jpg", reps: 3 },
+  { order: 6, titleUr: "چہرہ دھونا (فرض)", titleEn: "Wash face", textUr: "چہرہ (کانوں کے درمیان سے ٹھوڑی تک) تین بار دھوئیں۔", textEn: "Wash face three times.", tag: "فرض", img: "/images/wudu/04_face.jpg", reps: 3 },
+  { order: 7, titleUr: "بازو دھونا (فرض)", titleEn: "Wash arms", textUr: "پہلے دائیں پھر بائیں بازو کہنیوں تک تین بار دھوئیں۔", textEn: "Wash arms to elbows three times, right then left.", tag: "فرض", img: "/images/wudu/05_arms.jpg", reps: 3 },
+  { order: 8, titleUr: "سر کا مسح (فرض)", titleEn: "Wipe head", textUr: "سر کا مسح ایک بار کریں۔", textEn: "Wipe head once.", tag: "فرض", img: "/images/wudu/06_head.jpg", reps: 1 },
+  { order: 9, titleUr: "کانوں کا مسح", titleEn: "Wipe ears", textUr: "کانوں کا مسح ایک بار کریں۔", textEn: "Wipe ears once.", img: "/images/wudu/08_ears.jpg", reps: 1 },
+  { order: 10, titleUr: "پاؤں دھونا (فرض)", titleEn: "Wash feet", textUr: "پہلے دائیں پھر بائیں پاؤں ٹخنوں تک تین بار دھوئیں۔", textEn: "Wash feet to ankles three times, right then left.", tag: "فرض", img: "/images/wudu/09_feet.jpg", reps: 3 },
+  { order: 11, titleUr: "وضو کے بعد کی دعا", titleEn: "Dua after Wudu", textUr: "وضو کے بعد یہ دعا پڑھیں۔", textEn: "Recite dua after wudu.", arabic: "أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ", img: "/images/wudu/10_dua.jpg" },
 ];
 
-const wuduImages: Record<number, string> = {
-  1: "/images/wudu/01_niyyah.jpg",
-  2: "/images/wudu/02_hands.jpg",
-  3: "/images/wudu/02_hands.jpg",
-  4: "/images/wudu/03_mouth.jpg",
-  5: "/images/wudu/07_nose.jpg",
-  6: "/images/wudu/04_face.jpg",
-  7: "/images/wudu/05_arms.jpg",
-  8: "/images/wudu/06_head.jpg",
-  9: "/images/wudu/08_ears.jpg",
-  10: "/images/wudu/09_feet.jpg",
-  11: "/images/wudu/10_dua.jpg",
-};
-
-const wuduSk: Record<number, { t: string; b: string }> = {
-  1: { t: "Niyat", b: "Dil vich wuzu di niyat karo." },
-  2: { t: "Bismillah", b: "Bismillah parho aur hath dhona shuru karo." },
-  3: { t: "Hath dhona", b: "Dono hath kalaian tak teen var dho." },
-  4: { t: "Kali karna", b: "Teen var kali karo." },
-  5: { t: "Nak saaf karna", b: "Teen var nak vich pani pa aur saaf karo." },
-  6: { t: "Chehra dhona", b: "Chehra (kanan de darmiyan ton thori tak) teen var dho." },
-  7: { t: "Hath dhona (bazuan tak)", b: "Pehle saje phir khabe bazoo kohnian tak teen var dho." },
-  8: { t: "Sir ka masah", b: "Sir da masah ek var karo." },
-  9: { t: "Kanan ka masah", b: "Kanan da masah ek var karo." },
-  10: { t: "Paon dhona", b: "Pehle saje phir khabe pair takhnon tak teen var dho." },
-  11: { t: "Wuzu de baad dua", b: "Wuzu de baad eh dua parho." },
-};
-
 async function seedWudu() {
-  await prisma.wuduStep.deleteMany();
   for (const s of wuduSteps) {
-    const wsk = wuduSk[s.order] || { t: s.titleUr, b: s.bodyUr };
-    await prisma.wuduStep.create({ data: { ...s, titleSk: wsk.t, bodySk: wsk.b, imageUrl: wuduImages[s.order] || "" } });
+    await prisma.step.create({
+      data: {
+        section: "wudu",
+        fiqh: "hanafi",
+        order: s.order,
+        titleUr: s.titleUr,
+        titleEn: s.titleEn,
+        titleSk: s.titleEn,
+        textUr: s.textUr,
+        textEn: s.textEn,
+        textSk: s.textEn,
+        arabic: (s as any).arabic || "",
+        tag: s.tag || null,
+        imageUrl: s.img,
+        published: false,
+        repetitions: (s as any).reps || 1,
+      } as any,
+    });
   }
 }
 
@@ -62,48 +49,25 @@ const tashahhud = "التَّحِيَّاتُ لِلّٰهِ، الصَّلَو�
 const durood = "اللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ۔ اللّٰهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ";
 const salam = "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ";
 
-function prayerTitleSk(en: string) {
-  if (en === "Intention") return "Niyat";
-  if (en === "Opening Takbeer") return "Takbeer-e-tahreema";
-  if (en === "Tashahhud") return "Tashahhud (Qaida wusta)";
-  if (en === "Tashahhud, Durood, Dua") return "Tashahhud, Durood, Dua";
-  if (en === "Durood") return "Durood shareef";
-  if (en === "Dua") return "Dua";
-  if (en === "Salam") return "Salam";
-  if (en === "Post-prayer Azkar") return "Namaz de baad azkar";
-  return en
-    .replace("First Sajdah", "Pehla Sajdah")
-    .replace("Second Sajdah", "Dosra Sajdah");
-}
-
-function makePrayerSteps(rakats: number) {
-  const steps: any[] = [];
-  let o = 1;
-  const push = (titleUr: string, titleEn: string, bodyUr: string, bodyEn: string, arabic: string, reps = 1) => {
-    steps.push({ order: o++, titleUr, titleEn, bodyUr, bodyEn, arabic, repetitions: reps });
-  };
-  push("نیت", "Intention", "نماز کی نیت کریں اور قبلہ رخ ہوں۔", "Make intention and face Qibla.", "", 1);
-  push("تکبیرِ تحریمہ", "Opening Takbeer", "اللہ أکبر کہتے ہوئے ہاتھ اٹھائیں اور باندھیں۔", "Raise hands saying Allahu Akbar.", takbeer, 1);
-  for (let r = 1; r <= rakats; r++) {
-    const surahNote = r <= 2 ? "سورہ فاتحہ اور ایک سورت۔" : "صرف سورہ فاتحہ۔";
-    push(`رکعت ${r} - قیام`, `Rakat ${r} - Qiyam`, `قیام میں ${surahNote}`, `In Qiyam ${r <= 2 ? "Surah Fatiha plus a surah." : "Surah Fatiha only."}`, fatiha, 1);
-    push(`رکعت ${r} - رکوع`, `Rakat ${r} - Ruku`, "رکوع میں تین بار تسبیح۔", "Bow in Ruku, recite tasbih three times.", ruku, 3);
-    push(`رکعت ${r} - قومہ`, `Rakat ${r} - Qawmah`, "قیام میں واپس آکر تسبیح۔", "Stand up and recite.", qawmah, 1);
-    push(`رکعت ${r} - سجدہ (پہلا)`, `Rakat ${r} - First Sajdah`, "پہلا سجدہ تین بار تسبیح۔", "First prostration, tasbih three times.", sajdah, 3);
-    push(`رکعت ${r} - جلسہ`, `Rakat ${r} - Jalsah`, "جلسہ میں بیٹھیں۔", "Sit between prostrations.", "", 1);
-    push(`رکعت ${r} - سجدہ (دوسرا)`, `Rakat ${r} - Second Sajdah`, "دوسرا سجدہ تین بار تسبیح۔", "Second prostration.", sajdah, 3);
-    if (r === 2 || r === rakats) {
-      push(r === rakats && r !== 2 ? "تشہد، درود اور دعا" : "تشہد (قعدہ وسطیٰ)", r === rakats && r !== 2 ? "Tashahhud, Durood, Dua" : "Tashahhud", "تشہد پڑھیں۔", "Recite Tashahhud.", tashahhud, 1);
-      if (r === rakats) {
-        push("درود شریف", "Durood", "درود شریف پڑھیں۔", "Recite Durood.", durood, 1);
-        push("دعا", "Dua", "نماز کی دعا پڑھیں۔", "Recite dua.", "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّار", 1);
-        push("سلام", "Salam", "دائیں پھر بائیں سلام پھیریں۔", "Turn salam right then left.", salam, 1);
-      }
-    }
-  }
-  push("نماز کے بعد اذکار", "Post-prayer Azkar", "أَسْتَغْفِرُ اللّٰه (3 بار)، اللّٰهُمَّ أَنْتَ السَّلَام...", "Recite istighfar and tasbih.", "أَسْتَغْفِرُ اللّٰه، أَسْتَغْفِرُ اللّٰه، أَسْتَغْفِرُ اللّٰه", 3);
-  return steps.map((s) => ({ ...s, titleSk: prayerTitleSk(s.titleEn), bodySk: s.bodyEn }));
-}
+const salahSteps = [
+  { order: 1, titleUr: "نیت", titleEn: "Intention", textUr: "نماز کی نیت کریں اور قبلہ رخ ہوں۔", textEn: "Make intention and face Qibla.", arabic: "", tag: null, img: "/images/prayer/qiyam.jpg" },
+  { order: 2, titleUr: "تکبیرِ تحریمہ", titleEn: "Opening Takbeer", textUr: "اللہ أکبر کہتے ہوئے ہاتھ اٹھائیں اور باندھیں۔", textEn: "Raise hands saying Allahu Akbar.", arabic: takbeer, tag: "سنت", img: "/images/prayer/qiyam.jpg" },
+  { order: 3, titleUr: "ثنا", titleEn: "Sana", textUr: "ثنا پڑھیں۔", textEn: "Recite Sana.", arabic: "سُبْحَانَكَ اللّٰهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَلَا إِلٰهَ غَيْرُكَ", tag: "سنت", img: "/images/prayer/qiyam.jpg" },
+  { order: 4, titleUr: "تعوذ و تسمیہ", titleEn: "Ta'awwudh & Tasmiyah", textUr: "تعوذ اور بسم اللہ پڑھیں۔", textEn: "Recite Ta'awwudh and Bismillah.", arabic: "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ ۔ بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ", tag: "سنت", img: "/images/prayer/qiyam.jpg" },
+  { order: 5, titleUr: "سورہ فاتحہ", titleEn: "Surah Fatiha", textUr: "سورہ فاتحہ پڑھیں۔", textEn: "Recite Surah Fatiha.", arabic: fatiha, tag: "فرض", img: "/images/prayer/qiyam.jpg" },
+  { order: 6, titleUr: "سورت ملانا", titleEn: "Add a Surah", textUr: "ایک سورت ملائیں۔", textEn: "Recite a surah.", arabic: "قُلْ هُوَ اللّٰهُ أَحَدٌ", tag: "سنت", img: "/images/prayer/qiyam.jpg" },
+  { order: 7, titleUr: "رکوع", titleEn: "Ruku", textUr: "رکوع میں تین بار تسبیح۔", textEn: "Bow in Ruku, recite tasbih three times.", arabic: ruku, tag: "فرض", img: "/images/prayer/ruku.jpg", reps: 3 },
+  { order: 8, titleUr: "قومہ", titleEn: "Qawmah", textUr: "قیام میں واپس آکر تسبیح۔", textEn: "Stand up and recite.", arabic: qawmah, tag: "فرض", img: "/images/prayer/qiyam.jpg" },
+  { order: 9, titleUr: "پہلا سجدہ", titleEn: "First Sajdah", textUr: "پہلا سجدہ تین بار تسبیح۔", textEn: "First prostration, tasbih three times.", arabic: sajdah, tag: "فرض", img: "/images/prayer/sajdah.jpg", reps: 3 },
+  { order: 10, titleUr: "جلسہ", titleEn: "Jalsah", textUr: "جلسہ میں بیٹھیں۔", textEn: "Sit between prostrations.", arabic: "", tag: "فرض", img: "/images/prayer/jalsah.jpg" },
+  { order: 11, titleUr: "دوسرا سجدہ", titleEn: "Second Sajdah", textUr: "دوسرا سجدہ تین بار تسبیح۔", textEn: "Second prostration.", arabic: sajdah, tag: "فرض", img: "/images/prayer/sajdah.jpg", reps: 3 },
+  { order: 12, titleUr: "دوسری رکعت", titleEn: "Second Rakat", textUr: "دوسری رکعت اسی طرح پڑھیں۔", textEn: "Repeat for second rakat.", arabic: "", tag: null, img: "/images/prayer/qiyam.jpg" },
+  { order: 13, titleUr: "قعدہ اور تشہد", titleEn: "Qaidah & Tashahhud", textUr: "تشہد پڑھیں۔", textEn: "Recite Tashahhud.", arabic: tashahhud, tag: "فرض", img: "/images/prayer/tashahhud.jpg" },
+  { order: 14, titleUr: "درود شریف", titleEn: "Durood", textUr: "درود شریف پڑھیں۔", textEn: "Recite Durood.", arabic: durood, tag: "سنت", img: "/images/prayer/tashahhud.jpg" },
+  { order: 15, titleUr: "دعا", titleEn: "Dua", textUr: "نماز کی دعا پڑھیں۔", textEn: "Recite dua.", arabic: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّار", tag: "سنت", img: "/images/prayer/tashahhud.jpg" },
+  { order: 16, titleUr: "سلام", titleEn: "Salam", textUr: "دائیں پھر بائیں سلام پھیریں۔", textEn: "Turn salam right then left.", arabic: salam, tag: "فرض", img: "/images/prayer/salam.jpg" },
+  { order: 17, titleUr: "نوٹ", titleEn: "Note", textUr: "3 یا 4 رکعت والی نماز میں قعدہ وسطیٰ اور وتر کا خیال رکھیں۔", textEn: "For 3/4-rakat prayers and witr, observe middle sitting and witr.", tag: "نوٹ", img: "/images/prayer/qiyam.jpg" },
+];
 
 const prayers = [
   { key: "fajr", order: 1, nameUr: "فجر", nameEn: "Fajr", nameSk: "Fajr", rakats: "2 سنت + 2 فرض", categoryUr: "فرض نماز", categoryEn: "Fard prayer", introUr: "فجر کی نماز 2 رکعت سنت مؤکدہ اور 2 رکعت فرض پر مشتمل ہے۔", introEn: "Fajr consists of 2 sunnah and 2 fard rakats." },
@@ -113,12 +77,17 @@ const prayers = [
   { key: "isha", order: 5, nameUr: "عشاء", nameEn: "Isha", nameSk: "Isha", rakats: "4 فرض + 2 سنت + 3 وتر", categoryUr: "فرض نماز", categoryEn: "Fard prayer", introUr: "عشاء کی نماز 4 فرض، 2 سنت اور 3 وتر پر مشتمل ہے۔", introEn: "Isha consists of 4+2+3 rakats." },
 ];
 
-async function seedPrayers() {
-  await prisma.prayerStep.deleteMany();
-  await prisma.prayer.deleteMany();
+const unitsByPrayer: Record<string, { kind: string; count: number; note?: string }[]> = {
+  fajr: [{ kind: "sunnat", count: 2 }, { kind: "fard", count: 2 }],
+  zuhr: [{ kind: "sunnat", count: 4 }, { kind: "fard", count: 4 }, { kind: "sunnat", count: 2 }],
+  asr: [{ kind: "fard", count: 4 }],
+  maghrib: [{ kind: "fard", count: 3 }, { kind: "sunnat", count: 2 }],
+  isha: [{ kind: "fard", count: 4 }, { kind: "sunnat", count: 2 }, { kind: "witr", count: 3 }],
+};
+
+async function seedPrayersAndUnits() {
   for (const p of prayers) {
-    const fardRakats = p.key === "fajr" ? 2 : p.key === "maghrib" ? 3 : 4;
-    const prayer = await prisma.prayer.create({
+    await prisma.prayer.create({
       data: {
         key: p.key,
         order: p.order,
@@ -133,20 +102,78 @@ async function seedPrayers() {
         introSk: p.introEn,
       },
     });
-    const steps = makePrayerSteps(fardRakats);
-    for (const s of steps) {
-      let img = "";
-      const t = s.titleUr;
-      if (t.includes("قیام")) img = "/images/prayer/qiyam.jpg";
-      else if (t.includes("رکوع")) img = "/images/prayer/ruku.jpg";
-      else if (t.includes("سجدہ")) img = "/images/prayer/sajdah.jpg";
-      else if (t.includes("جلسہ")) img = "/images/prayer/jalsah.jpg";
-      else if (t.includes("تشہد") || t.includes("درود") || t.includes("دعا")) img = "/images/prayer/tashahhud.jpg";
-      else if (t.includes("سلام")) img = "/images/prayer/salam.jpg";
-      else if (t.includes("نیت") || t.includes("تکبیر")) img = "/images/prayer/qiyam.jpg";
-      else if (t.includes("اذکار") || t.includes("نماز کے بعد")) img = "/images/prayer/qiyam.jpg";
-      await prisma.prayerStep.create({ data: { ...s, prayerId: prayer.id, imageUrl: img } });
+    for (const s of salahSteps) {
+      await prisma.step.create({
+        data: {
+          section: "salah",
+          prayerKey: p.key,
+          fiqh: "hanafi",
+          order: s.order,
+          titleUr: s.titleUr,
+          titleEn: s.titleEn,
+          titleSk: s.titleEn,
+          textUr: s.textUr,
+          textEn: s.textEn,
+          textSk: s.textEn,
+          arabic: s.arabic,
+          tag: s.tag,
+          imageUrl: s.img,
+          published: false,
+          repetitions: (s as any).reps || 1,
+        } as any,
+      });
     }
+    const units = unitsByPrayer[p.key] || [];
+    let o = 1;
+    for (const u of units) {
+      await prisma.unit.create({
+        data: {
+          prayerKey: p.key,
+          fiqh: "hanafi",
+          kind: u.kind,
+          count: u.count,
+          note: u.note || "",
+          order: o++,
+        },
+      });
+    }
+  }
+}
+
+const jumuahSteps = [
+  { order: 1, titleUr: "تیاری", titleEn: "Preparation", textUr: "جمعہ کے لیے غسل، صاف کپڑے اور خوشبو۔", textEn: "Ghusl, clean clothes, fragrance." },
+  { order: 2, titleUr: "مسجد جانا", titleEn: "Going to mosque", textUr: "وقت پر مسجد روانہ ہوں۔", textEn: "Leave for mosque on time." },
+  { order: 3, titleUr: "پہلی سنت", titleEn: "First Sunnah", textUr: "4 رکعت سنت پڑھیں۔", textEn: "Pray 4 sunnah rakats." },
+  { order: 4, titleUr: "اذان", titleEn: "Azan", textUr: "اذان سنیں اور جواب دیں۔", textEn: "Listen and respond to azan." },
+  { order: 5, titleUr: "خطبہ اول", titleEn: "Khutba 1", textUr: "خطبہ اول سنیں۔", textEn: "Listen to first khutba." },
+  { order: 6, titleUr: "مختصر بیٹھنا", titleEn: "Short sitting", textUr: "امام کے بیٹھنے پر مختصر بیٹھیں۔", textEn: "Short sitting when imam sits." },
+  { order: 7, titleUr: "خطبہ ثانی", titleEn: "Khutba 2", textUr: "خطبہ ثانی سنیں۔", textEn: "Listen to second khutba." },
+  { order: 8, titleUr: "2 فرض", titleEn: "2 Fard", textUr: "2 رکعت فرض پڑھیں۔", textEn: "Pray 2 fard rakats." },
+  { order: 9, titleUr: "بعد کی سنتیں", titleEn: "Sunnah after", textUr: "4 رکعت سنت پڑھیں۔", textEn: "Pray 4 sunnah rakats." },
+  { order: 10, titleUr: "ذکر اور دعا", titleEn: "Dhikr & Dua", textUr: "ذکر اور دعا کریں۔", textEn: "Dhikr and dua." },
+];
+
+async function seedJumuah() {
+  for (const s of jumuahSteps) {
+    await prisma.step.create({
+      data: {
+        section: "jumuah",
+        fiqh: "hanafi",
+        order: s.order,
+        titleUr: s.titleUr,
+        titleEn: s.titleEn,
+        titleSk: s.titleEn,
+        textUr: s.textUr,
+        textEn: s.textEn,
+        textSk: s.textEn,
+        arabic: "",
+        published: false,
+      } as any,
+    });
+  }
+  const khCount = await prisma.khutba.count();
+  if (khCount === 0) {
+    await prisma.khutba.create({ data: { textUr: "", textEn: "", published: true } });
   }
 }
 
@@ -158,21 +185,9 @@ const duas = [
   { order: 5, titleUr: "کھانے کے بعد", titleEn: "After Eating", category: "daily", arabic: "الْحَمْدُ لِلّٰهِ الَّذِي أَطْعَمَنَا وَسَقَانَا", bodyUr: "تمام تعریفیں اللہ کے لیے جس نے ہمیں کھلایا پلایا۔", bodyEn: "Praise be to Allah who fed us." },
 ];
 
-function duaTitleSk(en: string) {
-  const m: Record<string, string> = {
-    "After Salah": "Salah de baad dua",
-    "Morning Dua": "Subah di dua",
-    "Evening Dua": "Sham di dua",
-    "Before Eating": "Khaan se pehle",
-    "After Eating": "Khaan de baad",
-  };
-  return m[en] || en;
-}
-
 async function seedDuas() {
-  await prisma.dua.deleteMany();
   for (const d of duas) {
-    await prisma.dua.create({ data: { ...d, titleSk: duaTitleSk(d.titleEn), bodySk: d.bodyEn, titleEn: d.titleEn, bodyEn: d.bodyEn, translit: "" } });
+    await prisma.dua.create({ data: { ...d, titleSk: d.titleEn, bodySk: d.bodyEn, translit: "" } });
   }
 }
 
@@ -183,20 +198,9 @@ const azkar = [
   { order: 4, titleUr: "استغفار", titleEn: "Istighfar", category: "daily", arabic: "أَسْتَغْفِرُ اللّٰهَ وَأَتُوبُ إِلَيْهِ", bodyUr: "میں اللہ سے بخشش مانگتا ہوں اور اس کی طرف رجوع کرتا ہوں۔", bodyEn: "I seek forgiveness from Allah.", count: 100 },
 ];
 
-function azkarTitleSk(en: string) {
-  const m: Record<string, string> = {
-    "Morning Azkar": "Subah de azkar",
-    "Evening Azkar": "Sham de azkar",
-    "Tasbih Fatima": "Tasbih Fatima",
-    "Istighfar": "Istighfar",
-  };
-  return m[en] || en;
-}
-
 async function seedAzkar() {
-  await prisma.azkar.deleteMany();
   for (const a of azkar) {
-    await prisma.azkar.create({ data: { ...a, titleSk: azkarTitleSk(a.titleEn), bodySk: a.bodyEn, titleEn: a.titleEn, bodyEn: a.bodyEn } });
+    await prisma.azkar.create({ data: { ...a, titleSk: a.titleEn, bodySk: a.bodyEn } });
   }
 }
 
@@ -208,7 +212,6 @@ const tasbeeh = [
 ];
 
 async function seedTasbeeh() {
-  await prisma.tasbeeh.deleteMany();
   for (const t of tasbeeh) {
     await prisma.tasbeeh.create({ data: { ...t, nameSk: t.nameEn } });
   }
@@ -228,11 +231,23 @@ async function seedAdmin() {
 }
 
 async function main() {
-  await seedWudu();
-  await seedPrayers();
-  await seedDuas();
-  await seedAzkar();
-  await seedTasbeeh();
+  const stepCount = await prisma.step.count();
+  if (stepCount === 0) {
+    await seedWudu();
+    await seedPrayersAndUnits();
+    await seedJumuah();
+    console.log("Steps seeded");
+  } else {
+    console.log("Steps exist, skipping content seed");
+  }
+  const duaCount = await prisma.dua.count();
+  if (duaCount === 0) await seedDuas();
+  const azkarCount = await prisma.azkar.count();
+  if (azkarCount === 0) await seedAzkar();
+  const tasbeehCount = await prisma.tasbeeh.count();
+  if (tasbeehCount === 0) await seedTasbeeh();
+  const khCount = await prisma.khutba.count();
+  if (khCount === 0) await prisma.khutba.create({ data: { textUr: "", textEn: "", published: true } });
   await seedAdmin();
   console.log("Seed complete");
 }

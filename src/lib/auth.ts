@@ -57,7 +57,3 @@ export async function requireSuperAdmin() {
   if (!session || session.role !== "SUPER_ADMIN") return null;
   return session;
 }
-
-export function isSuperAdmin(role?: string | null) {
-  return role === "SUPER_ADMIN";
-}

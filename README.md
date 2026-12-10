@@ -24,3 +24,4 @@ Set these in `.env` / `.env.local` before seeding. Admin panel: /admin/login
 
 - Voice control uses browser Web Speech API. Use Chrome/Edge for best support.
 - Audio files can be uploaded by Super Admin from the admin panel.
+- Production: use a hosted Postgres database and set DATABASE_URL accordingly; run `npx prisma migrate deploy && npx prisma db seed`. Store uploads in Vercel Blob or Cloudinary for persistence.

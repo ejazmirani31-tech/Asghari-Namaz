@@ -17,104 +17,126 @@ model User {
   updatedAt    DateTime @updatedAt
 }
 
-model WuduStep {
-  id            String   @id @default(cuid())
-  order         Int
-  titleUr       String
-  titleEn       String   @default("")
-  titleSk       String   @default("")
-  bodyUr        String
-  bodyEn        String   @default("")
-  bodySk        String   @default("")
-  arabic        String   @default("")
-  imageUrl      String   @default("")
-  audioUrl      String   @default("")
-  repetitions   Int      @default(1)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-}
-
 model Prayer {
-  id          String       @id @default(cuid())
-  key         String       @unique
+  id          String   @id @default(cuid())
+  key         String   @unique
   order       Int
-  nameUr      String
-  nameEn      String       @default("")
-  nameSk      String       @default("")
-  rakats      String       @default("")
-  categoryUr  String       @default("")
-  categoryEn  String       @default("")
-  introUr     String       @default("")
-  introEn     String       @default("")
-  introSk     String       @default("")
-  steps       PrayerStep[]
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-}
-
-model PrayerStep {
-  id          String   @id @default(cuid())
-  prayerId    String
-  prayer      Prayer   @relation(fields: [prayerId], references: [id], onDelete: Cascade)
-  order       Int
-  titleUr     String
-  titleEn     String   @default("")
-  titleSk     String   @default("")
-  bodyUr      String
-  bodyEn      String   @default("")
-  bodySk      String   @default("")
-  arabic      String   @default("")
-  imageUrl    String   @default("")
-  audioUrl    String   @default("")
-  repetitions Int      @default(1)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model Dua {
-  id          String   @id @default(cuid())
-  order       Int      @default(0)
-  titleUr     String
-  titleEn     String   @default("")
-  titleSk     String   @default("")
-  arabic      String   @default("")
-  translit    String   @default("")
-  bodyUr      String   @default("")
-  bodyEn      String   @default("")
-  bodySk      String   @default("")
-  audioUrl    String   @default("")
-  category    String   @default("daily")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model Azkar {
-  id          String   @id @default(cuid())
-  order       Int      @default(0)
-  titleUr     String
-  titleEn     String   @default("")
-  titleSk     String   @default("")
-  arabic      String   @default("")
-  bodyUr      String   @default("")
-  bodyEn      String   @default("")
-  bodySk      String   @default("")
-  count       Int      @default(1)
-  audioUrl    String   @default("")
-  category    String   @default("azkar")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model Tasbeeh {
-  id          String   @id @default(cuid())
-  order       Int      @default(0)
   nameUr      String
   nameEn      String   @default("")
   nameSk      String   @default("")
-  arabic      String
-  target      Int      @default(33)
+  rakats      String   @default("")
+  categoryUr  String   @default("")
+  categoryEn  String   @default("")
+  introUr     String   @default("")
+  introEn     String   @default("")
+  introSk     String   @default("")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  url       String
+  kind      String   @default("photo")
+  poseKey   String?
+  fiqh      String   @default("hanafi")
+  altUr     String   @default("")
+  createdAt DateTime @default(now())
+  steps     Step[]
+}
+
+model Step {
+  id        String   @id @default(cuid())
+  section   String
+  prayerKey String?
+  fiqh      String   @default("hanafi")
+  order     Int
+  titleUr   String
+  titleEn   String   @default("")
+  titleSk   String   @default("")
+  textUr    String
+  textEn    String   @default("")
+  textSk    String   @default("")
+  arabic    String   @default("")
+  tag       String?
+  repetitions Int    @default(1)
+  imageUrl  String   @default("")
+  audioUrl  String   @default("")
+  mediaId   String?
+  media     Media?   @relation(fields: [mediaId], references: [id])
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Unit {
+  id        String   @id @default(cuid())
+  prayerKey String
+  fiqh      String   @default("hanafi")
+  kind      String
+  count     Int      @default(0)
+  note      String   @default("")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Khutba {
+  id        String   @id @default(cuid())
+  textUr    String   @default("")
+  textEn    String   @default("")
+  textSk    String   @default("")
+  arabic    String   @default("")
+  audioUrl  String   @default("")
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Dua {
+  id        String   @id @default(cuid())
+  order     Int      @default(0)
+  titleUr   String
+  titleEn   String   @default("")
+  titleSk   String   @default("")
+  arabic    String   @default("")
+  translit  String   @default("")
+  bodyUr    String   @default("")
+  bodyEn    String   @default("")
+  bodySk    String   @default("")
+  audioUrl  String   @default("")
+  category  String   @default("daily")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Azkar {
+  id        String   @id @default(cuid())
+  order     Int      @default(0)
+  titleUr   String
+  titleEn   String   @default("")
+  titleSk   String   @default("")
+  arabic    String   @default("")
+  bodyUr    String   @default("")
+  bodyEn    String   @default("")
+  bodySk    String   @default("")
+  count     Int      @default(1)
+  audioUrl  String   @default("")
+  category  String   @default("azkar")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Tasbeeh {
+  id        String   @id @default(cuid())
+  order     Int      @default(0)
+  nameUr    String
+  nameEn    String   @default("")
+  nameSk    String   @default("")
+  arabic    String
+  target    Int      @default(33)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Setting {
