@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { buildPrayerSteps, poseImage } from "../src/lib/prayerSequence";
 
 const prisma = new PrismaClient();
 
@@ -40,35 +41,6 @@ async function seedWudu() {
   }
 }
 
-const takbeer = "اللہُ أَكْبَر";
-const fatiha = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ ۔ الْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ ۔ الرَّحْمٰنِ الرَّحِيمِ ۔ مَالِكِ يَوْمِ الدِّينِ ۔ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۔ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ۔ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ ۔ آمِين";
-const ruku = "سُبْحَانَ رَبِّيَ الْعَظِيم";
-const qawmah = "رَبَّنَا وَلَكَ الْحَمْد";
-const sajdah = "سُبْحَانَ رَبِّيَ الْأَعْلَى";
-const tashahhud = "التَّحِيَّاتُ لِلّٰهِ، الصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللّٰهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ";
-const durood = "اللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ۔ اللّٰهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ";
-const salam = "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ";
-
-const salahSteps = [
-  { order: 1, titleUr: "نیت", titleEn: "Intention", textUr: "نماز کی نیت کریں اور قبلہ رخ ہوں۔", textEn: "Make intention and face Qibla.", arabic: "", tag: null, img: "/images/prayer/qiyam.jpg" },
-  { order: 2, titleUr: "تکبیرِ تحریمہ", titleEn: "Opening Takbeer", textUr: "اللہ أکبر کہتے ہوئے ہاتھ اٹھائیں اور باندھیں۔", textEn: "Raise hands saying Allahu Akbar.", arabic: takbeer, tag: "سنت", img: "/images/prayer/qiyam.jpg" },
-  { order: 3, titleUr: "ثنا", titleEn: "Sana", textUr: "ثنا پڑھیں۔", textEn: "Recite Sana.", arabic: "سُبْحَانَكَ اللّٰهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَلَا إِلٰهَ غَيْرُكَ", tag: "سنت", img: "/images/prayer/qiyam.jpg" },
-  { order: 4, titleUr: "تعوذ و تسمیہ", titleEn: "Ta'awwudh & Tasmiyah", textUr: "تعوذ اور بسم اللہ پڑھیں۔", textEn: "Recite Ta'awwudh and Bismillah.", arabic: "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ ۔ بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ", tag: "سنت", img: "/images/prayer/qiyam.jpg" },
-  { order: 5, titleUr: "سورہ فاتحہ", titleEn: "Surah Fatiha", textUr: "سورہ فاتحہ پڑھیں۔", textEn: "Recite Surah Fatiha.", arabic: fatiha, tag: "فرض", img: "/images/prayer/qiyam.jpg" },
-  { order: 6, titleUr: "سورت ملانا", titleEn: "Add a Surah", textUr: "ایک سورت ملائیں۔", textEn: "Recite a surah.", arabic: "قُلْ هُوَ اللّٰهُ أَحَدٌ", tag: "سنت", img: "/images/prayer/qiyam.jpg" },
-  { order: 7, titleUr: "رکوع", titleEn: "Ruku", textUr: "رکوع میں تین بار تسبیح۔", textEn: "Bow in Ruku, recite tasbih three times.", arabic: ruku, tag: "فرض", img: "/images/prayer/ruku.jpg", reps: 3 },
-  { order: 8, titleUr: "قومہ", titleEn: "Qawmah", textUr: "قیام میں واپس آکر تسبیح۔", textEn: "Stand up and recite.", arabic: qawmah, tag: "فرض", img: "/images/prayer/qiyam.jpg" },
-  { order: 9, titleUr: "پہلا سجدہ", titleEn: "First Sajdah", textUr: "پہلا سجدہ تین بار تسبیح۔", textEn: "First prostration, tasbih three times.", arabic: sajdah, tag: "فرض", img: "/images/prayer/sajdah.jpg", reps: 3 },
-  { order: 10, titleUr: "جلسہ", titleEn: "Jalsah", textUr: "جلسہ میں بیٹھیں۔", textEn: "Sit between prostrations.", arabic: "", tag: "فرض", img: "/images/prayer/jalsah.jpg" },
-  { order: 11, titleUr: "دوسرا سجدہ", titleEn: "Second Sajdah", textUr: "دوسرا سجدہ تین بار تسبیح۔", textEn: "Second prostration.", arabic: sajdah, tag: "فرض", img: "/images/prayer/sajdah.jpg", reps: 3 },
-  { order: 12, titleUr: "دوسری رکعت", titleEn: "Second Rakat", textUr: "دوسری رکعت اسی طرح پڑھیں۔", textEn: "Repeat for second rakat.", arabic: "", tag: null, img: "/images/prayer/qiyam.jpg" },
-  { order: 13, titleUr: "قعدہ اور تشہد", titleEn: "Qaidah & Tashahhud", textUr: "تشہد پڑھیں۔", textEn: "Recite Tashahhud.", arabic: tashahhud, tag: "فرض", img: "/images/prayer/tashahhud.jpg" },
-  { order: 14, titleUr: "درود شریف", titleEn: "Durood", textUr: "درود شریف پڑھیں۔", textEn: "Recite Durood.", arabic: durood, tag: "سنت", img: "/images/prayer/tashahhud.jpg" },
-  { order: 15, titleUr: "دعا", titleEn: "Dua", textUr: "نماز کی دعا پڑھیں۔", textEn: "Recite dua.", arabic: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّار", tag: "سنت", img: "/images/prayer/tashahhud.jpg" },
-  { order: 16, titleUr: "سلام", titleEn: "Salam", textUr: "دائیں پھر بائیں سلام پھیریں۔", textEn: "Turn salam right then left.", arabic: salam, tag: "فرض", img: "/images/prayer/salam.jpg" },
-  { order: 17, titleUr: "نوٹ", titleEn: "Note", textUr: "3 یا 4 رکعت والی نماز میں قعدہ وسطیٰ اور وتر کا خیال رکھیں۔", textEn: "For 3/4-rakat prayers and witr, observe middle sitting and witr.", tag: "نوٹ", img: "/images/prayer/qiyam.jpg" },
-];
-
 const prayers = [
   { key: "fajr", order: 1, nameUr: "فجر", nameEn: "Fajr", nameSk: "Fajr", rakats: "2 سنت + 2 فرض", categoryUr: "فرض نماز", categoryEn: "Fard prayer", introUr: "فجر کی نماز 2 رکعت سنت مؤکدہ اور 2 رکعت فرض پر مشتمل ہے۔", introEn: "Fajr consists of 2 sunnah and 2 fard rakats." },
   { key: "zuhr", order: 2, nameUr: "ظہر", nameEn: "Zuhr", nameSk: "Zuhr", rakats: "4 سنت + 4 فرض + 2 سنت", categoryUr: "فرض نماز", categoryEn: "Fard prayer", introUr: "ظہر کی نماز 4 سنت، 4 فرض اور 2 سنت پر مشتمل ہے۔", introEn: "Zuhr consists of 4+4+2 rakats." },
@@ -102,7 +74,7 @@ async function seedPrayersAndUnits() {
         introSk: p.introEn,
       },
     });
-    for (const s of salahSteps) {
+    for (const s of buildPrayerSteps(p.key)) {
       await prisma.step.create({
         data: {
           section: "salah",
@@ -117,10 +89,10 @@ async function seedPrayersAndUnits() {
           textSk: s.textEn,
           arabic: s.arabic,
           tag: s.tag,
-          imageUrl: s.img,
+          imageUrl: poseImage(s.poseKey),
           published: false,
-          repetitions: (s as any).reps || 1,
-        } as any,
+          repetitions: s.repetitions,
+        },
       });
     }
     const units = unitsByPrayer[p.key] || [];

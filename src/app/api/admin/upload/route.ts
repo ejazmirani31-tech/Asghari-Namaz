@@ -20,5 +20,7 @@ export async function POST(req: Request) {
   const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const filePath = path.join(uploadsDir, safeName);
   await writeFile(filePath, buffer);
-  return NextResponse.json({ url: onVercel ? `/api/uploads/${safeName}` : `/uploads/${safeName}` });
+  // Always serve new files through the API route. A production build only
+  // knows the public files that existed at build time.
+  return NextResponse.json({ url: `/api/uploads/${safeName}` });
 }

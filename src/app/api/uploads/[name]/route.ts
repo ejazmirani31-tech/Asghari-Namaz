@@ -24,13 +24,20 @@ export async function GET(_req: Request, { params }: { params: Promise<{ name: s
   if (!/^[a-zA-Z0-9._-]+$/.test(name) || name.includes("..")) {
     return NextResponse.json({ error: "bad name" }, { status: 400 });
   }
-  try {
-    const file = await readFile(path.join(tmpdir(), "asghari-uploads", name));
-    const type = TYPES[path.extname(name).toLowerCase()] ?? "application/octet-stream";
-    return new Response(new Uint8Array(file), {
-      headers: { "Content-Type": type, "Cache-Control": "public, max-age=3600" },
-    });
-  } catch {
-    return NextResponse.json({ error: "not found" }, { status: 404 });
+  const places = [
+    path.join(tmpdir(), "asghari-uploads", name),
+    path.join(process.cwd(), "public", "uploads", name),
+  ];
+  for (const place of places) {
+    try {
+      const file = await readFile(place);
+      const type = TYPES[path.extname(name).toLowerCase()] ?? "application/octet-stream";
+      return new Response(new Uint8Array(file), {
+        headers: { "Content-Type": type, "Cache-Control": "public, max-age=3600" },
+      });
+    } catch {
+      // Try the next place.
+    }
   }
+  return NextResponse.json({ error: "not found" }, { status: 404 });
 }

@@ -1,0 +1,378 @@
+// Full step-by-step prayer sequence for every daily prayer.
+// One block = one recitation or action, with its own text and pose photo.
+
+export type PrayerKind = "sunnat" | "fard" | "nafl" | "witr";
+
+export type RecitationBlock = {
+  key: string;
+  titleUr: string;
+  titleEn: string;
+  textUr: string;
+  textEn: string;
+  arabic: string;
+  poseKey: string;
+  repetitions: number;
+};
+
+export const KIND_LABELS: Record<string, string> = {
+  sunnat: "سنت",
+  fard: "فرض",
+  nafl: "نفل",
+  witr: "وتر",
+};
+
+const FATIHA =
+  "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ ۔ الْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ ۔ الرَّحْمٰنِ الرَّحِيمِ ۔ مَالِكِ يَوْمِ الدِّينِ ۔ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۔ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ۔ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ ۔ آمِين";
+
+const TASHAHHUD =
+  "التَّحِيَّاتُ لِلّٰهِ، الصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللّٰهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ";
+
+const DUROOD =
+  "اللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ۔ اللّٰهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ";
+
+export const BLOCKS: Record<string, RecitationBlock> = {
+  niyyah: {
+    key: "niyyah",
+    titleUr: "نیت",
+    titleEn: "Intention",
+    textUr: "قبلہ رخ کھڑے ہوں اور دل میں نماز کی نیت کریں۔",
+    textEn: "Face the Qibla and make the intention in your heart.",
+    arabic: "",
+    poseKey: "salah_niyyah",
+    repetitions: 1,
+  },
+  takbeer: {
+    key: "takbeer",
+    titleUr: "تکبیرِ تحریمہ",
+    titleEn: "Opening Takbeer",
+    textUr: "ہاتھ کان کی لو تک اٹھا کر «اللہ اکبر» کہیں اور ہاتھ باندھ لیں۔",
+    textEn: "Raise your hands to the ears, say Allahu Akbar and fold your hands.",
+    arabic: "اللّٰهُ أَكْبَر",
+    poseKey: "salah_takbir",
+    repetitions: 1,
+  },
+  sana: {
+    key: "sana",
+    titleUr: "ثنا",
+    titleEn: "Sana",
+    textUr: "ثنا پڑھیں۔ یہ صرف پہلی رکعت میں پڑھی جاتی ہے۔",
+    textEn: "Recite Sana. It is recited in the first rakat only.",
+    arabic:
+      "سُبْحَانَكَ اللّٰهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَلَا إِلٰهَ غَيْرُكَ",
+    poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  taawwudh: {
+    key: "taawwudh",
+    titleUr: "تعوذ و تسمیہ",
+    titleEn: "Ta'awwudh and Tasmiyah",
+    textUr: "تعوذ اور تسمیہ پڑھیں۔ یہ صرف پہلی رکعت میں پڑھی جاتی ہے۔",
+    textEn: "Recite Ta'awwudh and Tasmiyah. They are recited in the first rakat only.",
+    arabic: "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ ۔ بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ",
+    poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  tasmiyah: {
+    key: "tasmiyah",
+    titleUr: "تسمیہ",
+    titleEn: "Tasmiyah",
+    textUr: "بسم اللہ الرحمن الرحیم پڑھیں۔",
+    textEn: "Recite Bismillah before the Fatiha.",
+    arabic: "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ",
+    poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  fatiha: {
+    key: "fatiha",
+    titleUr: "سورہ فاتحہ",
+    titleEn: "Surah Al-Fatiha",
+    textUr: "سورہ فاتحہ مکمل پڑھیں اور آخر میں آمین کہیں۔",
+    textEn: "Recite the complete Surah Al-Fatiha and say Ameen at the end.",
+    arabic: FATIHA,
+    poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  surah: {
+    key: "surah",
+    titleUr: "سورت ملانا",
+    titleEn: "Additional Surah",
+    textUr: "سورہ اخلاص مکمل پڑھیں۔ فرض کی تیسری اور چوتھی رکعت میں سورت نہیں ملائی جاتی۔",
+    textEn:
+      "Recite the complete Surah Al-Ikhlas. No surah is added in the third and fourth rakat of a fard prayer.",
+    arabic:
+      "قُلْ هُوَ اللّٰهُ أَحَدٌ ۝ اللّٰهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ",
+    poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  ruku: {
+    key: "ruku",
+    titleUr: "رکوع: تکبیر اور تسبیح",
+    titleEn: "Ruku: Takbeer and Tasbeeh",
+    textUr: "«اللہ اکبر» کہہ کر رکوع میں جائیں اور تین بار تسبیح پڑھیں۔",
+    textEn: "Say Allahu Akbar, bow in Ruku and recite the tasbeeh three times.",
+    arabic: "اللّٰهُ أَكْبَر ۔ سُبْحَانَ رَبِّيَ الْعَظِيمِ",
+    poseKey: "salah_ruku",
+    repetitions: 3,
+  },
+  qawmah: {
+    key: "qawmah",
+    titleUr: "قومہ",
+    titleEn: "Qawmah",
+    textUr: "«سمع اللہ لمن حمده» کہتے ہوئے سیدھے کھڑے ہوں اور «ربنا لک الحمد» پڑھیں۔",
+    textEn: "Stand straight saying Sami Allahu liman hamidah, then recite Rabbana lakal hamd.",
+    arabic: "سَمِعَ اللّٰهُ لِمَنْ حَمِدَهُ ۔ رَبَّنَا لَكَ الْحَمْدُ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ",
+    poseKey: "salah_qauma",
+    repetitions: 1,
+  },
+  sajdah1: {
+    key: "sajdah1",
+    titleUr: "پہلا سجدہ: تکبیر اور تسبیح",
+    titleEn: "First Sajdah: Takbeer and Tasbeeh",
+    textUr: "«اللہ اکبر» کہہ کر پہلا سجدہ کریں اور تین بار تسبیح پڑھیں۔",
+    textEn: "Say Allahu Akbar, prostrate and recite the tasbeeh three times.",
+    arabic: "اللّٰهُ أَكْبَر ۔ سُبْحَانَ رَبِّيَ الْأَعْلَى",
+    poseKey: "salah_sajda",
+    repetitions: 3,
+  },
+  jalsah: {
+    key: "jalsah",
+    titleUr: "جلسہ: دو سجدوں کے درمیان دعا",
+    titleEn: "Jalsah: Dua Between Two Sajdahs",
+    textUr: "دو سجدوں کے درمیان بیٹھ کر یہ دعا پڑھیں۔",
+    textEn: "Sit between the two sajdahs and recite this dua.",
+    arabic: "اللّٰهُمَّ اغْفِرْ لِي وَارْحَمْنِي وَاهْدِنِي وَعَافِنِي وَارْزُقْنِي",
+    poseKey: "salah_jalsa",
+    repetitions: 1,
+  },
+  sajdah2: {
+    key: "sajdah2",
+    titleUr: "دوسرا سجدہ: تکبیر اور تسبیح",
+    titleEn: "Second Sajdah: Takbeer and Tasbeeh",
+    textUr: "دوبارہ «اللہ اکبر» کہہ کر دوسرا سجدہ کریں اور تین بار تسبیح پڑھیں۔",
+    textEn: "Say Allahu Akbar again, do the second sajdah and recite the tasbeeh three times.",
+    arabic: "اللّٰهُ أَكْبَر ۔ سُبْحَانَ رَبِّيَ الْأَعْلَى",
+    poseKey: "salah_sajda",
+    repetitions: 3,
+  },
+  qaidahUla: {
+    key: "qaidahUla",
+    titleUr: "قعدہ اولیٰ: تشہد",
+    titleEn: "First Sitting: Tashahhud",
+    textUr: "دوسری رکعت کے بعد بیٹھ کر تشہد پڑھیں، پھر تیسری رکعت کے لیے کھڑے ہوں۔",
+    textEn: "After the second rakat sit and recite Tashahhud, then stand for the third rakat.",
+    arabic: TASHAHHUD,
+    poseKey: "salah_qaida",
+    repetitions: 1,
+  },
+  tashahhud: {
+    key: "tashahhud",
+    titleUr: "قعدہ اخیرہ: تشہد",
+    titleEn: "Final Sitting: Tashahhud",
+    textUr: "آخری قعدہ میں تشہد مکمل پڑھیں۔",
+    textEn: "In the final sitting recite the complete Tashahhud.",
+    arabic: TASHAHHUD,
+    poseKey: "salah_qaida",
+    repetitions: 1,
+  },
+  durood: {
+    key: "durood",
+    titleUr: "درودِ ابراہیمی",
+    titleEn: "Durood-e-Ibrahimi",
+    textUr: "درودِ ابراہیمی پڑھیں۔",
+    textEn: "Recite Durood-e-Ibrahimi.",
+    arabic: DUROOD,
+    poseKey: "salah_qaida",
+    repetitions: 1,
+  },
+  dua: {
+    key: "dua",
+    titleUr: "دعائے ماثورہ",
+    titleEn: "Final Dua",
+    textUr: "دعائے ماثورہ پڑھیں، پھر اپنی دعا کریں۔",
+    textEn: "Recite the final dua, then make your own dua.",
+    arabic:
+      "اللّٰهُمَّ إِنِّي ظَلَمْتُ نَفْسِي ظُلْمًا كَثِيرًا وَلَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ، فَاغْفِرْ لِي مَغْفِرَةً مِنْ عِنْدِكَ وَارْحَمْنِي، إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ",
+    poseKey: "salah_dua",
+    repetitions: 1,
+  },
+  qunut: {
+    key: "qunut",
+    titleUr: "دعائے قنوت",
+    titleEn: "Dua-e-Qunut",
+    textUr: "وتر کی تیسری رکعت میں سورہ فاتحہ اور سورت کے بعد دعائے قنوت پڑھیں، پھر رکوع کریں۔",
+    textEn: "In the third rakat of Witr recite Dua-e-Qunut after the Fatiha and surah, then bow.",
+    arabic:
+      "اللّٰهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ وَنُؤْمِنُ بِكَ وَنَتَوَكَّلُ عَلَيْكَ وَنُثْنِي عَلَيْكَ الْخَيْرَ وَنَشْكُرُكَ وَلَا نَكْفُرُكَ وَنَخْلَعُ وَنَتْرُكُ مَنْ يَفْجُرُكَ ۔ اللّٰهُمَّ إِيَّاكَ نَعْبُدُ وَلَكَ نُصَلِّي وَنَسْجُدُ وَلَكَ نَسْعَى وَنَحْفِدُ وَنَرْجُو رَحْمَتَكَ وَنَخْشَى عَذَابَكَ إِنَّ عَذَابَكَ بِالْكُفَّارِ مُلْحِقٌ",
+    poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  salamRight: {
+    key: "salamRight",
+    titleUr: "سلام (دائیں)",
+    titleEn: "Salam (Right)",
+    textUr: "دائیں طرف «السلام علیکم ورحمة اللہ» کہیں۔",
+    textEn: "Turn to the right and say Assalamu alaikum wa rahmatullah.",
+    arabic: "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ",
+    poseKey: "salah_salam_right",
+    repetitions: 1,
+  },
+  salamLeft: {
+    key: "salamLeft",
+    titleUr: "سلام (بائیں)",
+    titleEn: "Salam (Left)",
+    textUr: "بائیں طرف «السلام علیکم ورحمة اللہ» کہیں۔ نماز مکمل ہو گئی۔",
+    textEn: "Turn to the left and say Assalamu alaikum wa rahmatullah. The prayer is complete.",
+    arabic: "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ",
+    poseKey: "salah_salam_left",
+    repetitions: 1,
+  },
+};
+
+export const PRAYER_UNITS: Record<string, { kind: PrayerKind; count: number }[]> = {
+  fajr: [
+    { kind: "sunnat", count: 2 },
+    { kind: "fard", count: 2 },
+  ],
+  zuhr: [
+    { kind: "sunnat", count: 4 },
+    { kind: "fard", count: 4 },
+    { kind: "sunnat", count: 2 },
+  ],
+  asr: [{ kind: "fard", count: 4 }],
+  maghrib: [
+    { kind: "fard", count: 3 },
+    { kind: "sunnat", count: 2 },
+  ],
+  isha: [
+    { kind: "fard", count: 4 },
+    { kind: "sunnat", count: 2 },
+    { kind: "witr", count: 3 },
+  ],
+};
+
+export type BuiltStep = {
+  order: number;
+  kind: PrayerKind;
+  rakat: number;
+  titleUr: string;
+  titleEn: string;
+  textUr: string;
+  textEn: string;
+  arabic: string;
+  tag: string;
+  poseKey: string;
+  repetitions: number;
+};
+
+const POSE_IMAGE: Record<string, string> = {
+  salah_niyyah: "/images/prayer/qiyam.jpg",
+  salah_takbir: "/images/prayer/qiyam.jpg",
+  salah_qiyam: "/images/prayer/qiyam.jpg",
+  salah_ruku: "/images/prayer/ruku.jpg",
+  salah_qauma: "/images/prayer/qiyam.jpg",
+  salah_sajda: "/images/prayer/sajdah.jpg",
+  salah_jalsa: "/images/prayer/jalsah.jpg",
+  salah_qaida: "/images/prayer/tashahhud.jpg",
+  salah_dua: "/images/prayer/tashahhud.jpg",
+  salah_salam_right: "/images/prayer/salam.jpg",
+  salah_salam_left: "/images/prayer/salam.jpg",
+};
+
+export function poseImage(poseKey: string) {
+  return POSE_IMAGE[poseKey] ?? "";
+}
+
+// Builds the complete order of one prayer: every rakat, every recitation,
+// the middle sitting, the final sitting, the dua and both salams.
+export function buildPrayerSteps(prayerKey: string): BuiltStep[] {
+  const units = PRAYER_UNITS[prayerKey];
+  if (!units) return [];
+
+  const out: BuiltStep[] = [];
+  let order = 0;
+
+  const add = (block: RecitationBlock, kind: PrayerKind, rakat: number, tag?: string) => {
+    order += 1;
+    out.push({
+      order,
+      kind,
+      rakat,
+      titleUr: block.titleUr,
+      titleEn: block.titleEn,
+      textUr: block.textUr,
+      textEn: block.textEn,
+      arabic: block.arabic,
+      tag: tag ?? `${KIND_LABELS[kind] ?? kind} · رکعت ${rakat}`,
+      poseKey: block.poseKey,
+      repetitions: block.repetitions,
+    });
+  };
+
+  // Niyyah comes once, before the first rakat of the day's prayer.
+  add(BLOCKS.niyyah, units[0].kind, 1, "شروع");
+
+  for (const unit of units) {
+    const { kind, count } = unit;
+    const label = KIND_LABELS[kind] ?? kind;
+
+    // Each sunnah, fard or witr unit is a separate prayer with its own takbeer.
+    order += 1;
+    out.push({
+      order,
+      kind,
+      rakat: 0,
+      titleUr: `${label} ${count} رکعات شروع`,
+      titleEn: `${label} ${count} rakats start`,
+      textUr:
+        kind === "fard"
+          ? `اب ${label} کی ${count} رکعات ادا کریں۔`
+          : `اب ${label} کی ${count} رکعات ادا کریں۔`,
+      textEn: `Now pray the ${count} ${kind} rakats.`,
+      arabic: "",
+      tag: label,
+      poseKey: "salah_niyyah",
+      repetitions: 1,
+    });
+
+    for (let rakat = 1; rakat <= count; rakat++) {
+      if (rakat === 1) add(BLOCKS.takbeer, kind, rakat);
+      if (rakat === 1) add(BLOCKS.sana, kind, rakat);
+      if (rakat === 1) add(BLOCKS.taawwudh, kind, rakat);
+      else add(BLOCKS.tasmiyah, kind, rakat);
+
+      add(BLOCKS.fatiha, kind, rakat);
+
+      const addSurah = kind !== "fard" || rakat <= 2;
+      if (addSurah) add(BLOCKS.surah, kind, rakat);
+
+      if (kind === "witr" && rakat === 3) add(BLOCKS.qunut, kind, rakat);
+
+      add(BLOCKS.ruku, kind, rakat);
+      add(BLOCKS.qawmah, kind, rakat);
+      add(BLOCKS.sajdah1, kind, rakat);
+      add(BLOCKS.jalsah, kind, rakat);
+      add(BLOCKS.sajdah2, kind, rakat);
+
+      // Between the second and the third rakat there is a short sitting.
+      if (rakat === 2 && count > 2) add(BLOCKS.qaidahUla, kind, rakat);
+
+      if (rakat === count) {
+        if (count <= 2) add(BLOCKS.tashahhud, kind, rakat);
+        else add(BLOCKS.tashahhud, kind, rakat);
+        add(BLOCKS.durood, kind, rakat);
+        add(BLOCKS.dua, kind, rakat);
+        add(BLOCKS.salamRight, kind, rakat);
+        add(BLOCKS.salamLeft, kind, rakat);
+      }
+    }
+  }
+
+  return out;
+}
+
+// Normalised Arabic text, used to match recorded audio across rakats.
+export function recitationKey(arabic: string) {
+  return arabic
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[^\u0621-\u064A]/g, "");
+}

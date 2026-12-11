@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang, pick } from "@/contexts/LanguageContext";
 import { maleUtterance, warmUpVoices } from "@/lib/tts";
+import { recitationKey } from "@/lib/prayerSequence";
 import {
-  ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, ListMusic, Bookmark,
+  ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, ListMusic, Bookmark, Repeat, List,
 } from "lucide-react";
 
 export type Step = {
@@ -41,6 +42,8 @@ function speechText(step: Step, voice: Voice) {
   return `${step.titleUr}. ${step.textUr}`;
 }
 
+// Recorded audio lives on one step only, but the same recitation repeats in
+// every rakat. Find that recording, so a male voice plays in all rakats.
 export default function StepViewer({ steps, heading }: { steps: Step[]; heading?: string }) {
   const { lang, t } = useLang();
   const [idx, setIdx] = useState(0);
@@ -50,6 +53,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const tokenRef = useRef(0);
   const cancelRef = useRef<(() => void) | null>(null);
+  const modeRef = useRef<"file" | "speech" | "none">("none");
 
   const step = steps[idx];
   const title = step ? pick(step, "title", lang) : "";
@@ -63,10 +67,20 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
     setVoice(lang === "sk" ? "sk" : "ur");
   }, [lang]);
 
+  const recordedSource = (target: Step, v: Voice) => {
+    const own = audioSource(target, v);
+    if (own) return own;
+    const key = recitationKey(target.arabic || "");
+    if (!key) return "";
+    const twin = steps.find((s) => s.id !== target.id && recitationKey(s.arabic || "") === key && audioSource(s, v));
+    return twin ? audioSource(twin, v) : "";
+  };
+
   const stop = () => {
     tokenRef.current += 1;
     cancelRef.current?.();
     cancelRef.current = null;
+    modeRef.current = "none";
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -89,9 +103,10 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
       };
       cancelRef.current = () => finish(false);
 
-      const src = audioSource(target, v);
+      const src = recordedSource(target, v);
       if (src) {
         const audio = audioRef.current ?? (audioRef.current = new Audio());
+        modeRef.current = "file";
         audio.onended = () => finish(true);
         audio.onerror = () => finish(false);
         audio.src = src;
@@ -107,8 +122,9 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
         finish(false);
         return;
       }
+      modeRef.current = "speech";
       window.speechSynthesis.cancel();
-      const utterance = maleUtterance(speechText(target, v), v === "ar" ? "ar-SA" : "ur-PK", 0.9);
+      const utterance = maleUtterance(speechText(target, v), v === "ar" ? "ar-SA" : "ur-PK", 0.85);
       utterance.onend = () => finish(true);
       utterance.onerror = () => finish(false);
       window.speechSynthesis.speak(utterance);
@@ -140,7 +156,10 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
     stop();
     const token = tokenRef.current;
     await playOne(target, v);
-    if (tokenRef.current === token) setState("idle");
+    if (tokenRef.current === token) {
+      modeRef.current = "none";
+      setState("idle");
+    }
   };
 
   const runAll = async (from: number, v: Voice = voice) => {
@@ -154,6 +173,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
       if (!finished || tokenRef.current !== token) break;
     }
     if (tokenRef.current === token) {
+      modeRef.current = "none";
       setPlayAll(false);
       setState("idle");
     }
@@ -161,19 +181,20 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
 
   const togglePlay = () => {
     if (state === "playing") {
-      if (audioRef.current && !audioRef.current.paused) audioRef.current.pause();
-      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.pause();
+      if (modeRef.current === "file" && audioRef.current) audioRef.current.pause();
+      if (modeRef.current === "speech" && typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.pause();
+      }
       setState("paused");
       return;
     }
     if (state === "paused") {
-      const audio = audioRef.current;
-      if (audio && audio.src && audio.paused && audio.currentTime > 0) {
-        audio.play();
+      if (modeRef.current === "file" && audioRef.current && audioRef.current.paused) {
+        audioRef.current.play();
         setState("playing");
         return;
       }
-      if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.paused) {
+      if (modeRef.current === "speech" && typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.resume();
         setState("playing");
         return;
@@ -182,8 +203,11 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
         runAll(idx);
         return;
       }
+      runOne(idx);
+      return;
     }
-    runOne(idx);
+    if (playAll) runAll(idx);
+    else runOne(idx);
   };
 
   const chooseVoice = (v: Voice) => {
@@ -197,10 +221,22 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
     runOne(idx, "ar");
   };
 
+  // Previous and next keep a running prayer going.
+  const go = (delta: number, v: Voice = voice) => {
+    const next = Math.min(steps.length - 1, Math.max(0, idx + delta));
+    if (next === idx) return;
+    const running = playAll || state === "playing" || state === "paused";
+    stop();
+    setIdx(next);
+    if (running) runAll(next, v);
+  };
+
+  const repeatStep = () => runOne(idx);
+
   useEffect(() => {
-    const onNext = () => { stop(); setIdx((i) => Math.min(steps.length - 1, i + 1)); };
-    const onPrev = () => { stop(); setIdx((i) => Math.max(0, i - 1)); };
-    const onRepeat = () => runOne(idx);
+    const onNext = () => go(1);
+    const onPrev = () => go(-1);
+    const onRepeat = () => repeatStep();
     const onPlay = () => togglePlay();
     const onPlayAll = () => runAll(idx);
     const onStop = () => stop();
@@ -225,7 +261,14 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
       window.removeEventListener("voice:arabic", onArabic);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [steps.length, idx, voice, state, playAll]);
+  }, [steps, idx, voice, state, playAll]);
+
+  // Keep the highlighted step in view inside the list.
+  const listRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-active="true"]`);
+    row?.scrollIntoView({ block: "nearest" });
+  }, [idx]);
 
   if (!steps.length) return <div className="p-6 text-center text-muted">No content</div>;
 
@@ -279,7 +322,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
           </div>
 
           {step.arabic && (
-            <div className="arabic-box mb-3 flex items-start gap-2">
+            <div className={`arabic-box mb-3 flex items-start gap-2 ${state === "playing" ? "ring-1 ring-gold/40" : ""}`}>
               <p className="arabic flex-1">{step.arabic}</p>
               <button
                 type="button"
@@ -314,7 +357,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
           {/* Primary dock */}
           <div className="mt-3 flex items-center gap-2">
             <button
-              onClick={() => { stop(); setIdx((i) => Math.max(0, i - 1)); }}
+              onClick={() => go(-1)}
               disabled={idx === 0}
               aria-label={t("prev")}
               className="flex h-12 w-12 flex-none items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-gold/50 disabled:opacity-35"
@@ -336,7 +379,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
             </button>
 
             <button
-              onClick={() => { stop(); setIdx((i) => Math.min(steps.length - 1, i + 1)); }}
+              onClick={() => go(1)}
               disabled={idx === steps.length - 1}
               aria-label={t("next")}
               className="flex h-12 w-12 flex-none items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-gold/50 disabled:opacity-35"
@@ -346,16 +389,23 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
           </div>
 
           {/* Secondary actions */}
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <button
+              onClick={() => { stop(); setIdx(0); runAll(0); }}
+              className="btn-gold px-2 text-xs"
+            >
+              <ListMusic className="h-4 w-4" />
+              {t("playAll")}
+            </button>
             <button
               onClick={() => (playAll ? stop() : runAll(idx))}
               className={`px-2 text-xs ${playAll ? "btn-gold" : "btn-outline"}`}
             >
               {playAll ? <Square className="h-4 w-4" /> : <ListMusic className="h-4 w-4" />}
-              {playAll ? t("stop") : t("playAll")}
+              {playAll ? t("stop") : t("playFromHere")}
             </button>
-            <button onClick={stop} className="btn-outline px-2 text-xs">
-              <Square className="h-4 w-4" /> {t("stop")}
+            <button onClick={repeatStep} className="btn-outline px-2 text-xs">
+              <Repeat className="h-4 w-4" /> {t("repeatCurrent")}
             </button>
             <button onClick={() => { stop(); setIdx(0); }} className="btn-outline px-2 text-xs">
               <RotateCcw className="h-4 w-4" /> {t("startAgain")}
@@ -377,6 +427,41 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
             }`}
           />
         ))}
+      </div>
+
+      {/* Full step list, current step highlighted */}
+      <div className="card mt-4 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-line/70 px-4 py-2.5">
+          <span className="flex items-center gap-2 text-sm text-gold">
+            <List className="h-4 w-4" /> {t("allSteps")}
+          </span>
+          <span className="text-xs text-muted font-inter" dir="ltr">{idx + 1} / {steps.length}</span>
+        </div>
+        <div ref={listRef} className="max-h-72 overflow-y-auto">
+          {steps.map((s, i) => (
+            <button
+              key={s.id}
+              onClick={() => { stop(); setIdx(i); }}
+              data-active={i === idx}
+              className={`flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm transition-colors ${
+                i === idx
+                  ? "bg-gold/12 text-gold"
+                  : "text-ink/85 hover:bg-surface/70"
+              }`}
+            >
+              <span className="w-6 flex-none text-xs text-muted font-inter" dir="ltr">{i + 1}</span>
+              <span className="min-w-0 flex-1 truncate">{pick(s, "title", lang)}</span>
+              {s.repetitions && s.repetitions > 1 && (
+                <span className="flex-none text-[0.65rem] text-muted font-inter" dir="ltr">×{s.repetitions}</span>
+              )}
+              {i === idx && state === "playing" ? (
+                <Pause className="h-3.5 w-3.5 flex-none" />
+              ) : (
+                <Play className="h-3.5 w-3.5 flex-none opacity-50" />
+              )}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

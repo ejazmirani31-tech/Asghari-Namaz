@@ -48,6 +48,7 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<StepForm>({ ...empty });
   const [editing, setEditing] = useState<string | null>(null);
+  const [q, setQ] = useState("");
 
   useEffect(() => {
     fetch("/api/admin/media")
@@ -140,6 +141,9 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
   };
 
   const selectedMedia = mediaItems.find((m) => m.id === form.mediaId);
+  const shown = q.trim()
+    ? items.filter((it) => `${it.titleUr} ${it.tag}`.includes(q.trim()))
+    : items;
 
   return (
     <div className="space-y-4">
@@ -285,16 +289,28 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
                       onChange={(e) => setForm({ ...form, [af.key]: e.target.value })}
                     />
                   </label>
-                  <label className="btn-outline mt-5 cursor-pointer self-start">
-                    <Upload size={16} strokeWidth={1.8} />
-                    اپلوڈ
-                    <input
-                      type="file"
-                      accept="audio/*"
-                      hidden
-                      onChange={(e) => e.target.files?.[0] && uploadAudio(e.target.files[0], af.key)}
-                    />
-                  </label>
+                  <div className="mt-5 flex items-start gap-2">
+                    <label className="btn-outline cursor-pointer">
+                      <Upload size={16} strokeWidth={1.8} />
+                      اپلوڈ
+                      <input
+                        type="file"
+                        accept="audio/*"
+                        hidden
+                        onChange={(e) => e.target.files?.[0] && uploadAudio(e.target.files[0], af.key)}
+                      />
+                    </label>
+                    {form[af.key] && (
+                      <button
+                        type="button"
+                        className="btn-ghost text-[color:var(--danger)]"
+                        onClick={() => setForm({ ...form, [af.key]: "" })}
+                      >
+                        <Trash2 size={16} strokeWidth={1.8} />
+                        حذف
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {form[af.key] && (
                   <div className="arabic-box flex items-center gap-2">
@@ -338,7 +354,13 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
       )}
 
       <div className="space-y-2">
-        {items.map((it, i) => (
+        <label className="field">
+          <span>مرحلہ تلاش کریں (مثلاً «رکعت 2» یا «فاتحہ»)</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="رکعت 2" />
+        </label>
+        {shown.map((it) => {
+          const i = items.findIndex((x) => x.id === it.id);
+          return (
           <div key={it.id} className="card flex items-center justify-between gap-3 p-3">
             <div className="flex min-w-0 items-center gap-3">
               <span className="icon-tile h-9 w-9 rounded-xl font-inter text-sm" dir="ltr">
@@ -400,8 +422,9 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
               </button>
             </div>
           </div>
-        ))}
-        {items.length === 0 && (
+          );
+        })}
+        {shown.length === 0 && (
           <div className="card p-8 text-center text-sm text-[color:var(--muted)]">اس فقہ میں کوئی مرحلہ نہیں ہے۔</div>
         )}
       </div>

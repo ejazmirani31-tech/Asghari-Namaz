@@ -130,7 +130,7 @@ function Inner() {
         ) : (
           <>
             <div className="flex items-center gap-2 px-1">
-              <h2 className="text-base font-bold text-gold">دو رکعت کا مکمل طریقہ</h2>
+              <h2 className="text-base font-bold text-gold">مکمل نماز، رکعت بہ رکعت</h2>
               <span className="h-px flex-1 bg-gradient-to-l from-transparent to-line" />
             </div>
             <StepViewer key={`${fiqh}-${key}`} steps={steps} />

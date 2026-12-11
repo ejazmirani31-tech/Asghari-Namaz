@@ -3,8 +3,9 @@
 // Names of known male voices on Windows, Android, iOS and Google/Microsoft engines.
 const MALE_NAMES = [
   "asad", "muhammad", "mohammad", "mohammed",
-  "majed", "maged", "tarik", "tariq", "hamed", "hamid", "naayf", "shakir", "shakir",
+  "majed", "maged", "tarik", "tariq", "hamed", "hamid", "naayf", "shakir",
   "guy", "david", "mark", "ryan", "alex", "daniel", "fred", "rishi", "arun", "prabhat",
+  "asaf", "basit", "obaid", "hamza", "zayn", "usama",
   "male", "males", "m1", "m3",
 ];
 
@@ -13,11 +14,24 @@ const FEMALE_NAMES = [
   "zira", "hoda", "salma", "ayca", "sana", "heera", "kalpana", "samira", "laila",
   "muna", "ayesha", "swara", "neerja", "jenny", "aria", "sonia", "michelle",
   "emily", "hazel", "samantha", "karen", "moira", "tessa", "fiona", "victoria",
-  "susan", "linda", "catherine", "sabina", "female", "google uk english female",
+  "susan", "linda", "catherine", "sabina", "uzma", "saima", "raveena", "nadia",
+  "saba", "hina", "female", "google uk english female",
 ];
 
 function langPrefix(code: string) {
   return code.slice(0, 2).toLowerCase();
+}
+
+function nameOf(v: SpeechSynthesisVoice) {
+  return v.name.toLowerCase();
+}
+
+function isMaleVoice(v: SpeechSynthesisVoice) {
+  return MALE_NAMES.some((m) => nameOf(v).includes(m));
+}
+
+function isFemaleVoice(v: SpeechSynthesisVoice) {
+  return FEMALE_NAMES.some((f) => nameOf(v).includes(f));
 }
 
 export function maleVoiceFor(code: string): SpeechSynthesisVoice | null {
@@ -28,12 +42,16 @@ export function maleVoiceFor(code: string): SpeechSynthesisVoice | null {
   const pool = sameLang.length ? sameLang : voices.filter((v) => prefix === "ur" && /hi|pa/i.test(v.lang));
   if (!pool.length) return null;
 
-  const name = (v: SpeechSynthesisVoice) => v.name.toLowerCase();
-  const male = pool.find((v) => MALE_NAMES.some((m) => name(v).includes(m)));
+  // 1. A voice with a male name in the asked language.
+  const male = pool.find(isMaleVoice);
   if (male) return male;
 
-  const notFemale = pool.find((v) => !FEMALE_NAMES.some((f) => name(v).includes(f)));
-  return notFemale ?? null;
+  // 2. A male voice from another language that still reads Arabic script.
+  const anyMale = voices.find((v) => isMaleVoice(v) && !isFemaleVoice(v));
+  if (anyMale) return anyMale;
+
+  // 3. A voice with no female name. It gets a deep pitch below.
+  return pool.find((v) => !isFemaleVoice(v)) ?? null;
 }
 
 // Some browsers load voices late. Call this once on mount.
@@ -45,13 +63,14 @@ export function warmUpVoices() {
   synth.addEventListener("voiceschanged", onChange);
 }
 
-export function maleUtterance(text: string, code: string, rate = 0.9) {
+export function maleUtterance(text: string, code: string, rate = 0.85) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = code;
   u.rate = rate;
-  // A lower pitch keeps a general voice from sounding like a woman.
-  u.pitch = 0.85;
   const voice = maleVoiceFor(code);
+  // A known male name needs only a small drop. A general voice needs a deep
+  // pitch, so a female engine voice never sounds like a woman.
+  u.pitch = voice && isMaleVoice(voice) ? 0.8 : 0.55;
   if (voice) u.voice = voice;
   return u;
 }
