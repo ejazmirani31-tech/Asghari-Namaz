@@ -14,6 +14,7 @@ export default function DuasPage() {
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [voice, setVoice] = useState<"ur" | "ar" | "both" | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const seq = useRef(0);
 
   useEffect(() => {
     warmUpVoices();
@@ -25,7 +26,12 @@ export default function DuasPage() {
   }, []);
 
   const stopAudio = () => {
-    if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; }
+    seq.current += 1;
+    if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     setPlayingId(null);
     setVoice(null);
@@ -33,30 +39,38 @@ export default function DuasPage() {
 
   const playDua = (d: any, v: "ur" | "ar" | "both" = "ur") => {
     stopAudio();
+    const my = seq.current;
     setVoice(v);
-    if (v === "ur" && d.audioUrl) {
-      if (!audioRef.current) audioRef.current = new Audio(d.audioUrl);
-      else audioRef.current.src = d.audioUrl;
-      audioRef.current.play();
-      setPlayingId(d.id);
-      audioRef.current.onended = () => { setPlayingId(null); setVoice(null); };
-      return;
-    }
+    setPlayingId(d.id);
+    const finish = () => {
+      if (seq.current !== my) return;
+      setPlayingId(null);
+      setVoice(null);
+    };
+    if (typeof window === "undefined") { finish(); return; }
     const urduText = `${pick(d, "title", lang)}. ${pick(d, "body", lang)}`;
     const arabicText = d.arabic || "";
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const file = (src: string, next?: () => void) => {
+      const audio = audioRef.current ?? (audioRef.current = new Audio());
+      audio.onended = () => { if (seq.current !== my) return; next ? next() : finish(); };
+      audio.onerror = finish;
+      audio.src = src;
+      audio.currentTime = 0;
+      audio.play().catch(finish);
+    };
     const say = (text: string, code: string, rate: number, next?: () => void) => {
-      if (!text.trim()) { next?.(); return; }
+      if (!("speechSynthesis" in window) || !text.trim()) { next ? next() : finish(); return; }
       const u = maleUtterance(text, code, rate);
-      u.onend = () => { if (next) next(); else { setPlayingId(null); setVoice(null); } };
-      u.onerror = () => { setPlayingId(null); setVoice(null); };
+      u.onend = () => { if (seq.current !== my) return; next ? next() : finish(); };
+      u.onerror = finish;
       window.speechSynthesis.speak(u);
     };
-    const urCode = lang === "en" ? "en-US" : "ur-PK";
-    setPlayingId(d.id);
-    if (v === "ar") say(arabicText, "ar-SA", 0.85);
-    else if (v === "both") say(arabicText, "ar-SA", 0.85, () => say(urduText, urCode, 0.9));
-    else say(urduText, urCode, 0.9);
+    const speakUrdu = () => (d.audioUrl ? file(d.audioUrl) : say(urduText, lang === "en" ? "en-US" : "ur-PK", 0.9));
+    const speakArabic = (next?: () => void) => (d.audioUrlAr ? file(d.audioUrlAr, next) : say(arabicText, "ar-SA", 0.85, next));
+
+    if (v === "ar") speakArabic();
+    else if (v === "both") speakArabic(speakUrdu);
+    else speakUrdu();
   };
 
   return (

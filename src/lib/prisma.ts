@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { copyFileSync, existsSync } from "node:fs";
+import { copyFileSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,11 +16,11 @@ function databaseUrl() {
   );
 
   try {
-    if (!existsSync(target)) {
-      const source = candidates.find((p) => existsSync(p));
-      if (!source) return url;
-      copyFileSync(source, target);
-    }
+    const source = candidates.find((p) => existsSync(p));
+    if (!source) return url;
+    // Copy again when the bundled file is newer, so schema changes reach the app.
+    const stale = !existsSync(target) || statSync(source).mtimeMs > statSync(target).mtimeMs;
+    if (stale) copyFileSync(source, target);
     return `file:${target}`;
   } catch {
     return url;

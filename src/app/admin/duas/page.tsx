@@ -14,6 +14,7 @@ const empty = {
   bodyEn: "",
   bodySk: "",
   audioUrl: "",
+  audioUrlAr: "",
   category: "daily",
 };
 
@@ -113,6 +114,19 @@ export default function AdminDuas() {
         </div>
         {form.audioUrl && <audio src={form.audioUrl} controls className="w-full" />}
 
+        <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+          <label className="field">
+            <span>عربی آڈیو (مرد کی آواز)</span>
+            <input dir="ltr" value={form.audioUrlAr} onChange={(e) => setForm({ ...form, audioUrlAr: e.target.value })} />
+          </label>
+          <label className="btn-outline mt-5 cursor-pointer self-start">
+            <Upload size={16} strokeWidth={1.8} />
+            اپلوڈ
+            <input type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], "audioUrlAr")} />
+          </label>
+        </div>
+        {form.audioUrlAr && <audio src={form.audioUrlAr} controls className="w-full" />}
+
         <div className="flex gap-2 border-t border-[color:var(--border)] pt-3">
           <button type="button" onClick={save} className="btn-gold">
             <Plus size={18} strokeWidth={1.8} />
@@ -143,6 +157,7 @@ export default function AdminDuas() {
                   {it.category}
                 </span>
                 {it.audioUrl ? <span className="admin-badge" data-tone="green">آڈیو</span> : <span className="admin-badge" data-tone="danger">آڈیو نہیں</span>}
+                {it.audioUrlAr && <span className="admin-badge" data-tone="green">عربی آڈیو</span>}
               </div>
             </div>
             <div className="flex shrink-0 gap-1">
