@@ -90,6 +90,7 @@ async function seedPrayersAndUnits() {
           arabic: s.arabic,
           tag: s.tag,
           imageUrl: poseImage(s.poseKey),
+          audioUrlAr: s.audioUrls.join(" "),
           published: false,
           repetitions: s.repetitions,
         },

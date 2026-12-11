@@ -30,10 +30,15 @@ const VOICES: { key: Voice; label: string }[] = [
   { key: "ar", label: "voiceAr" },
 ];
 
-function audioSource(step: Step, voice: Voice) {
-  if (voice === "ar") return step.audioUrlAr || "";
-  if (voice === "sk") return step.audioUrlSk || step.audioUrl || "";
-  return step.audioUrl || "";
+// One step can hold several files, for example the seven ayahs of Fatiha.
+function audioSources(step: Step, voice: Voice): string[] {
+  const raw =
+    voice === "ar"
+      ? step.audioUrlAr || ""
+      : voice === "sk"
+        ? step.audioUrlSk || step.audioUrl || ""
+        : step.audioUrl || "";
+  return raw.split(/[\s|,]+/).filter(Boolean);
 }
 
 function speechText(step: Step, voice: Voice) {
@@ -44,10 +49,18 @@ function speechText(step: Step, voice: Voice) {
 
 // Recorded audio lives on one step only, but the same recitation repeats in
 // every rakat. Find that recording, so a male voice plays in all rakats.
-export default function StepViewer({ steps, heading }: { steps: Step[]; heading?: string }) {
+export default function StepViewer({
+  steps,
+  heading,
+  defaultVoice,
+}: {
+  steps: Step[];
+  heading?: string;
+  defaultVoice?: Voice;
+}) {
   const { lang, t } = useLang();
   const [idx, setIdx] = useState(0);
-  const [voice, setVoice] = useState<Voice>(lang === "sk" ? "sk" : "ur");
+  const [voice, setVoice] = useState<Voice>(defaultVoice ?? (lang === "sk" ? "sk" : "ur"));
   const [state, setState] = useState<PlayState>("idle");
   const [playAll, setPlayAll] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -64,16 +77,18 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
   }, []);
 
   useEffect(() => {
-    setVoice(lang === "sk" ? "sk" : "ur");
-  }, [lang]);
+    if (!defaultVoice) setVoice(lang === "sk" ? "sk" : "ur");
+  }, [lang, defaultVoice]);
 
-  const recordedSource = (target: Step, v: Voice) => {
-    const own = audioSource(target, v);
-    if (own) return own;
+  const recordedSources = (target: Step, v: Voice): string[] => {
+    const own = audioSources(target, v);
+    if (own.length) return own;
     const key = recitationKey(target.arabic || "");
-    if (!key) return "";
-    const twin = steps.find((s) => s.id !== target.id && recitationKey(s.arabic || "") === key && audioSource(s, v));
-    return twin ? audioSource(twin, v) : "";
+    if (!key) return [];
+    const twin = steps.find(
+      (s) => s.id !== target.id && recitationKey(s.arabic || "") === key && audioSources(s, v).length,
+    );
+    return twin ? audioSources(twin, v) : [];
   };
 
   const stop = () => {
@@ -103,18 +118,50 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
       };
       cancelRef.current = () => finish(false);
 
-      const src = recordedSource(target, v);
-      if (src) {
+      const list = recordedSources(target, v);
+      // Arabic mode plays recorded recitations only. A step with no Arabic
+      // (the intention and the unit headings) stays silent, so no phone voice
+      // is heard during the prayer.
+      if (!list.length && v === "ar") {
+        finish(true);
+        return;
+      }
+      if (list.length) {
         const audio = audioRef.current ?? (audioRef.current = new Audio());
         modeRef.current = "file";
-        audio.onended = () => finish(true);
-        audio.onerror = () => finish(false);
-        audio.src = src;
-        audio.currentTime = 0;
-        audio
-          .play()
-          .then(() => setState("playing"))
-          .catch(() => finish(false));
+        // Play the files of this step one after another.
+        const playList = async () => {
+          let allOk = true;
+          for (const src of list) {
+            if (tokenRef.current !== token) return;
+            const ok = await new Promise<boolean>((res) => {
+              const onEnd = () => { clean(); res(true); };
+              const onErr = () => { clean(); res(false); };
+              // A stop bumps the token; the pause then ends this wait.
+              const onPause = () => { if (tokenRef.current !== token) { clean(); res(false); } };
+              const clean = () => {
+                audio.removeEventListener("ended", onEnd);
+                audio.removeEventListener("error", onErr);
+                audio.removeEventListener("pause", onPause);
+              };
+              audio.addEventListener("ended", onEnd);
+              audio.addEventListener("error", onErr);
+              audio.addEventListener("pause", onPause);
+              audio.src = src;
+              audio.currentTime = 0;
+              audio
+                .play()
+                .then(() => setState("playing"))
+                .catch(() => { clean(); res(false); });
+            });
+            if (!ok) {
+              allOk = false;
+              break;
+            }
+          }
+          finish(allOk);
+        };
+        playList();
         return;
       }
 

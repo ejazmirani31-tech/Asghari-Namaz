@@ -1,6 +1,8 @@
 // Full step-by-step prayer sequence for every daily prayer.
 // One block = one recitation or action, with its own text and pose photo.
 
+import { blockAudio } from "./prayerRecitations";
+
 export type PrayerKind = "sunnat" | "fard" | "nafl" | "witr";
 
 export type RecitationBlock = {
@@ -262,6 +264,7 @@ export type BuiltStep = {
   tag: string;
   poseKey: string;
   repetitions: number;
+  audioUrls: string[];
 };
 
 const POSE_IMAGE: Record<string, string> = {
@@ -305,6 +308,7 @@ export function buildPrayerSteps(prayerKey: string): BuiltStep[] {
       tag: tag ?? `${KIND_LABELS[kind] ?? kind} · رکعت ${rakat}`,
       poseKey: block.poseKey,
       repetitions: block.repetitions,
+      audioUrls: blockAudio(block.key),
     });
   };
 
@@ -332,6 +336,7 @@ export function buildPrayerSteps(prayerKey: string): BuiltStep[] {
       tag: label,
       poseKey: "salah_niyyah",
       repetitions: 1,
+      audioUrls: [],
     });
 
     for (let rakat = 1; rakat <= count; rakat++) {

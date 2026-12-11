@@ -85,7 +85,7 @@ async function main() {
             published: Boolean(mediaId),
             audioUrl: audio?.audioUrl ?? "",
             audioUrlSk: audio?.audioUrlSk ?? "",
-            audioUrlAr: audio?.audioUrlAr ?? "",
+            audioUrlAr: audio?.audioUrlAr || s.audioUrls.join(" "),
           },
         });
       }

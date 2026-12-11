@@ -313,9 +313,17 @@ export default function AdminStepsManager({ section, prayerKey }: { section: str
                   </div>
                 </div>
                 {form[af.key] && (
-                  <div className="arabic-box flex items-center gap-2">
-                    <Play size={16} strokeWidth={1.8} />
-                    <audio src={form[af.key]} controls className="w-full" />
+                  <div className="arabic-box space-y-2">
+                    <div className="flex items-center gap-2 text-xs text-[color:var(--muted)]">
+                      <Play size={14} strokeWidth={1.8} />
+                      {form[af.key].split(/[\s|,]+/).filter(Boolean).length} فائل
+                    </div>
+                    {form[af.key]
+                      .split(/[\s|,]+/)
+                      .filter(Boolean)
+                      .map((u) => (
+                        <audio key={u} src={u} controls preload="none" className="w-full" />
+                      ))}
                   </div>
                 )}
               </div>
