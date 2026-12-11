@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { useLang, pick } from "@/contexts/LanguageContext";
 import { Play, Square, RotateCcw, Sparkles, Plus } from "lucide-react";
+import { maleUtterance, warmUpVoices } from "@/lib/tts";
 
 export default function AzkarPage() {
   const { lang, t } = useLang();
@@ -17,6 +18,7 @@ export default function AzkarPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    warmUpVoices();
     Promise.all([
       fetch("/api/azkar").then((r) => { if (!r.ok) throw new Error("azkar"); return r.json(); }),
       fetch("/api/tasbeeh").then((r) => { if (!r.ok) throw new Error("tasbeeh"); return r.json(); }),
@@ -49,9 +51,7 @@ export default function AzkarPage() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const say = (text: string, code: string, rate: number, next?: () => void) => {
       if (!text.trim()) { next?.(); return; }
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = code;
-      u.rate = rate;
+      const u = maleUtterance(text, code, rate);
       u.onend = () => { if (next) next(); else { setPlayingId(null); setVoice(null); } };
       u.onerror = () => { setPlayingId(null); setVoice(null); };
       window.speechSynthesis.speak(u);

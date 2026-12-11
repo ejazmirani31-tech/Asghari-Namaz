@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/contexts/LanguageContext";
 import { Mic, MicOff, X } from "lucide-react";
+import { maleUtterance, warmUpVoices } from "@/lib/tts";
 
 export default function VoiceAssistant() {
   const router = useRouter();
@@ -17,15 +18,13 @@ export default function VoiceAssistant() {
   useEffect(() => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) setSupported(false);
+    warmUpVoices();
   }, []);
 
   const speak = (text: string) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "en" ? "en-US" : "ur-PK";
-    u.rate = 0.95;
-    window.speechSynthesis.speak(u);
+    window.speechSynthesis.speak(maleUtterance(text, lang === "en" ? "en-US" : "ur-PK", 0.95));
   };
 
   const handleCommand = (raw: string) => {

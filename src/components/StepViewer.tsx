@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useLang, pick } from "@/contexts/LanguageContext";
+import { maleUtterance, warmUpVoices } from "@/lib/tts";
 import {
   ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, ListMusic, Bookmark,
 } from "lucide-react";
@@ -55,6 +56,10 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
   const body = step ? pick(step, "text", lang) : "";
 
   useEffect(() => {
+    warmUpVoices();
+  }, []);
+
+  useEffect(() => {
     setVoice(lang === "sk" ? "sk" : "ur");
   }, [lang]);
 
@@ -103,9 +108,7 @@ export default function StepViewer({ steps, heading }: { steps: Step[]; heading?
         return;
       }
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(speechText(target, v));
-      utterance.lang = v === "ar" ? "ar-SA" : "ur-PK";
-      utterance.rate = 0.9;
+      const utterance = maleUtterance(speechText(target, v), v === "ar" ? "ar-SA" : "ur-PK", 0.9);
       utterance.onend = () => finish(true);
       utterance.onerror = () => finish(false);
       window.speechSynthesis.speak(utterance);
