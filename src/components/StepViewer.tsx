@@ -76,6 +76,18 @@ export default function StepViewer({
     warmUpVoices();
   }, []);
 
+  // Leaving the page must stop the audio and the talker.
+  useEffect(() => {
+    return () => {
+      tokenRef.current += 1;
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+  }, []);
+
   useEffect(() => {
     if (!defaultVoice) setVoice(lang === "sk" ? "sk" : "ur");
   }, [lang, defaultVoice]);
@@ -268,14 +280,16 @@ export default function StepViewer({
     runOne(idx, "ar");
   };
 
-  // Previous and next keep a running prayer going.
+  // A running full prayer keeps going. A single step plays the new step once.
   const go = (delta: number, v: Voice = voice) => {
     const next = Math.min(steps.length - 1, Math.max(0, idx + delta));
     if (next === idx) return;
-    const running = playAll || state === "playing" || state === "paused";
+    const chain = playAll;
+    const wasPlaying = state === "playing";
     stop();
     setIdx(next);
-    if (running) runAll(next, v);
+    if (chain) runAll(next, v);
+    else if (wasPlaying) runOne(next, v);
   };
 
   const repeatStep = () => runOne(idx);
@@ -382,6 +396,12 @@ export default function StepViewer({
             </div>
           )}
           <p className="mb-1 leading-8 text-ink/95">{body}</p>
+
+          {voice === "ar" && !recordedSources(step, "ar").length && (
+            <p className="mb-2 text-xs leading-6 text-muted">
+              اس مرحلے کے لیے ریکارڈ شدہ آڈیو نہیں ہے۔ اگلے مرحلے پر جائیں۔
+            </p>
+          )}
 
           {/* Voice choice */}
           <div className="mt-4 flex items-center gap-2">

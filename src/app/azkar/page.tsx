@@ -29,6 +29,18 @@ export default function AzkarPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Leaving the page stops the audio.
+  useEffect(() => {
+    return () => {
+      seq.current += 1;
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+  }, []);
+
   const stopAudio = () => {
     seq.current += 1;
     if (audioRef.current) {

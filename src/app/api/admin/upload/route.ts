@@ -9,6 +9,10 @@ export async function POST(req: Request) {
   const form = await req.formData();
   const file = form.get("file") as File | null;
   if (!file) return NextResponse.json({ error: "no file" }, { status: 400 });
+  const ext = path.extname(file.name).toLowerCase();
+  const allowed = [".mp3", ".m4a", ".wav", ".ogg", ".oga", ".webm", ".aac", ".mp4"];
+  if (!allowed.includes(ext)) return NextResponse.json({ error: "audio only" }, { status: 400 });
+  if (file.size > 20 * 1024 * 1024) return NextResponse.json({ error: "too large" }, { status: 400 });
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
   // Vercel has a read-only project folder. Keep new files in the temp folder there.
