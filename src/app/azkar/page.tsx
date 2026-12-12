@@ -41,6 +41,35 @@ export default function AzkarPage() {
     };
   }, []);
 
+  // Tasbeeh plays its own saved male recording, or the device voice if none.
+  const playTasbeeh = (tb: any) => {
+    stopAudio();
+    const my = seq.current;
+    setPlayingId(tb.id);
+    setVoice("ar");
+    const finish = () => {
+      if (seq.current !== my) return;
+      setPlayingId(null);
+      setVoice(null);
+    };
+    if (typeof window === "undefined") { finish(); return; }
+    const src = tb.audioUrlAr || tb.audioUrl;
+    if (src) {
+      const audio = audioRef.current ?? (audioRef.current = new Audio());
+      audio.onended = finish;
+      audio.onerror = finish;
+      audio.src = src;
+      audio.currentTime = 0;
+      audio.play().catch(finish);
+      return;
+    }
+    if (!tb.arabic || !("speechSynthesis" in window)) { finish(); return; }
+    const u = maleUtterance(tb.arabic, "ar-SA", 0.85);
+    u.onend = finish;
+    u.onerror = finish;
+    window.speechSynthesis.speak(u);
+  };
+
   const stopAudio = () => {
     seq.current += 1;
     if (audioRef.current) {
@@ -170,6 +199,15 @@ export default function AzkarPage() {
                   <div className="mt-1 font-inter text-xs text-muted">{c} / {tb.target}</div>
                 </div>
                 <div className="flex flex-none items-center gap-2">
+                  <button
+                    onClick={() => playTasbeeh(tb)}
+                    aria-label={`${pick(tb, "name", lang)} - ${t("play")}`}
+                    className={`flex h-12 w-12 items-center justify-center rounded-full border transition-colors ${
+                      playingId === tb.id ? "border-gold bg-gold/15 text-gold" : "border-line bg-surface text-ink hover:border-gold/50"
+                    }`}
+                  >
+                    {playingId === tb.id ? <Square className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+                  </button>
                   <button
                     onClick={() => setCounts((p) => ({ ...p, [tb.id]: c + 1 }))}
                     aria-label={`${pick(tb, "name", lang)} +1`}

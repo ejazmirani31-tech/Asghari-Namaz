@@ -22,6 +22,11 @@ export async function POST(req: Request) {
   const data = await req.json();
   const published = Boolean(data.published);
   if (published && !data.mediaId) return NextResponse.json({ error: "photo required" }, { status: 400 });
+  if (data.mediaId) {
+    const media = await prisma.media.findUnique({ where: { id: String(data.mediaId) } });
+    if (!media) return NextResponse.json({ error: "photo not found" }, { status: 404 });
+    data.poseKey = media.poseKey ?? "";
+  }
   const step = await prisma.step.create({ data: { ...data, published } });
   return NextResponse.json(step);
 }

@@ -3,14 +3,18 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
-import { Droplets, Sunrise, ScrollText, BookOpen, Images, ChevronLeft } from "lucide-react";
+import { Droplets, Sunrise, ScrollText, BookOpen, Images, Mic, Music, Headphones, ChevronLeft } from "lucide-react";
 
 const tiles = [
   { href: "/admin/wudu", label: "وضو کے مراحل", icon: Droplets },
   { href: "/admin/salah", label: "نماز کے مراحل", icon: Sunrise },
   { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText },
   { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen },
-  { href: "/admin/media", label: "تصاویر", icon: Images },
+  { href: "/admin/salah-images", label: "نماز کی تصاویر", icon: Images },
+  { href: "/admin/salah-audio", label: "نماز کی آواز", icon: Mic },
+  { href: "/admin/quran-audio", label: "قرآن کی تلاوت", icon: Music },
+  { href: "/admin/duas-tasbeeh-audio", label: "دعا و تسبیح آڈیو", icon: Headphones },
+  { href: "/admin/media", label: "تمام تصاویر", icon: Images },
 ];
 
 export default function AdminHome() {

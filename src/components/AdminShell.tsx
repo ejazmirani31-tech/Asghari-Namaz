@@ -14,6 +14,9 @@ import {
   Clock,
   LogOut,
   Lock,
+  Mic,
+  Music,
+  Headphones,
 } from "lucide-react";
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> };
@@ -39,7 +42,11 @@ const groups: NavGroup[] = [
   {
     group: "ذرائع",
     items: [
-      { href: "/admin/media", label: "تصاویر", icon: Images },
+      { href: "/admin/salah-images", label: "نماز کی تصاویر", icon: Images },
+      { href: "/admin/salah-audio", label: "نماز کی آواز", icon: Mic },
+      { href: "/admin/quran-audio", label: "قرآن کی تلاوت", icon: Music },
+      { href: "/admin/duas-tasbeeh-audio", label: "دعا و تسبیح آڈیو", icon: Headphones },
+      { href: "/admin/media", label: "تمام تصاویر", icon: Images },
       { href: "/admin/prayers", label: "نمازوں کی معلومات", icon: Clock },
     ],
   },

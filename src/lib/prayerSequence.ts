@@ -1,9 +1,20 @@
-// Full step-by-step prayer sequence for every daily prayer.
+// Full step-by-step prayer sequence for every daily prayer and every fiqh.
 // One block = one recitation or action, with its own text and pose photo.
+//
+// Bismillah rule (the old duplicate bug):
+//   * Bismillah is ayah 1 of Surah Al-Fatiha, so the Fatiha recording starts
+//     with it. It must never play again as a separate step before the Fatiha.
+//   * A separate tasmiyah step exists only before an added surah, and only for
+//     the fiqh that recites it there (Ahl-e-Hadith, Ahl-e-Tashie).
+//   * Hanafi: one Bismillah per rakat, inside the Fatiha.
+//   * Ahl-e-Hadith: Bismillah before the Fatiha and before the added surah.
+//   * Ahl-e-Tashie: Bismillah before the Fatiha and before the added surah,
+//     no Sana, no Ameen, qunut in the second rakat, tasbihat in fard 3rd/4th.
 
 import { blockAudio } from "./prayerRecitations";
 
 export type PrayerKind = "sunnat" | "fard" | "nafl" | "witr";
+export type FiqhKey = "hanafi" | "ahle_hadith" | "ahle_tashee";
 
 export type RecitationBlock = {
   key: string;
@@ -23,8 +34,60 @@ export const KIND_LABELS: Record<string, string> = {
   witr: "وتر",
 };
 
+export const FIQH_KEYS: FiqhKey[] = ["hanafi", "ahle_hadith", "ahle_tashee"];
+
+export const FIQH_LABELS: Record<FiqhKey, string> = {
+  hanafi: "حنفی",
+  ahle_hadith: "اہلِ حدیث",
+  ahle_tashee: "اہلِ تشیع",
+};
+
+export type FiqhRules = {
+  label: string;
+  sana: boolean;
+  taawwudh: boolean;
+  tasmiyahBeforeSurah: boolean;
+  ameen: boolean;
+  qunut: "witr" | "second" | "none";
+  tasbihatInFard: boolean;
+};
+
+// The recitation sequence of each method, in one place.
+export const FIQH_RULES: Record<FiqhKey, FiqhRules> = {
+  hanafi: {
+    label: FIQH_LABELS.hanafi,
+    sana: true,
+    taawwudh: true,
+    tasmiyahBeforeSurah: false,
+    ameen: true,
+    qunut: "witr",
+    tasbihatInFard: false,
+  },
+  ahle_hadith: {
+    label: FIQH_LABELS.ahle_hadith,
+    sana: true,
+    taawwudh: true,
+    tasmiyahBeforeSurah: true,
+    ameen: true,
+    qunut: "none",
+    tasbihatInFard: false,
+  },
+  ahle_tashee: {
+    label: FIQH_LABELS.ahle_tashee,
+    sana: false,
+    taawwudh: true,
+    tasmiyahBeforeSurah: true,
+    ameen: false,
+    qunut: "second",
+    tasbihatInFard: true,
+  },
+};
+
+// Al-Fatiha without Ameen. Ameen is added for the methods that say it, so the
+// Shia text stays correct. Bismillah is the first ayah here, like in the
+// recording (fatiha-01.mp3).
 const FATIHA =
-  "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ ۔ الْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ ۔ الرَّحْمٰنِ الرَّحِيمِ ۔ مَالِكِ يَوْمِ الدِّينِ ۔ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۔ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ۔ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ ۔ آمِين";
+  "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ ۔ الْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ ۔ الرَّحْمٰنِ الرَّحِيمِ ۔ مَالِكِ يَوْمِ الدِّينِ ۔ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۔ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ۔ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ";
 
 const TASHAHHUD =
   "التَّحِيَّاتُ لِلّٰهِ، الصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللّٰهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ";
@@ -66,20 +129,22 @@ export const BLOCKS: Record<string, RecitationBlock> = {
   },
   taawwudh: {
     key: "taawwudh",
-    titleUr: "تعوذ و تسمیہ",
-    titleEn: "Ta'awwudh and Tasmiyah",
-    textUr: "تعوذ اور تسمیہ پڑھیں۔ یہ صرف پہلی رکعت میں پڑھی جاتی ہے۔",
-    textEn: "Recite Ta'awwudh and Tasmiyah. They are recited in the first rakat only.",
-    arabic: "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ ۔ بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ",
+    titleUr: "تعوذ",
+    titleEn: "Ta'awwudh",
+    textUr:
+      "تعوذ پڑھیں۔ اس کے بعد سورہ فاتحہ اپنی پہلی آیت «بسم اللہ» کے ساتھ شروع ہوتی ہے، اس لیے بسم اللہ الگ سے دوبارہ نہیں پڑھی جاتی۔",
+    textEn:
+      "Recite Ta'awwudh. Surah Al-Fatiha then starts with Bismillah as its first ayah, so Bismillah is not repeated separately.",
+    arabic: "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
     poseKey: "salah_qiyam",
     repetitions: 1,
   },
   tasmiyah: {
     key: "tasmiyah",
-    titleUr: "تسمیہ",
-    titleEn: "Tasmiyah",
-    textUr: "بسم اللہ الرحمن الرحیم پڑھیں۔",
-    textEn: "Recite Bismillah before the Fatiha.",
+    titleUr: "تسمیہ (سورت سے پہلے)",
+    titleEn: "Tasmiyah Before the Surah",
+    textUr: "سورت شروع کرنے سے پہلے بسم اللہ الرحمن الرحیم پڑھیں۔",
+    textEn: "Before the added surah, recite Bismillah.",
     arabic: "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ",
     poseKey: "salah_qiyam",
     repetitions: 1,
@@ -88,8 +153,8 @@ export const BLOCKS: Record<string, RecitationBlock> = {
     key: "fatiha",
     titleUr: "سورہ فاتحہ",
     titleEn: "Surah Al-Fatiha",
-    textUr: "سورہ فاتحہ مکمل پڑھیں اور آخر میں آمین کہیں۔",
-    textEn: "Recite the complete Surah Al-Fatiha and say Ameen at the end.",
+    textUr: "سورہ فاتحہ مکمل پڑھیں۔",
+    textEn: "Recite the complete Surah Al-Fatiha.",
     arabic: FATIHA,
     poseKey: "salah_qiyam",
     repetitions: 1,
@@ -103,6 +168,19 @@ export const BLOCKS: Record<string, RecitationBlock> = {
       "Recite the complete Surah Al-Ikhlas. No surah is added in the third and fourth rakat of a fard prayer.",
     arabic:
       "قُلْ هُوَ اللّٰهُ أَحَدٌ ۝ اللّٰهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ",
+    poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  tasbihat: {
+    key: "tasbihat",
+    titleUr: "تسبیحات اربعہ",
+    titleEn: "Tasbihat Arba'ah",
+    textUr:
+      "فرض کی تیسری اور چوتھی رکعت میں سورہ فاتحہ کے بعد یہ تسبیحات پڑھیں۔",
+    textEn:
+      "In the third and fourth rakat of a fard prayer, recite these tasbihat after the Fatiha.",
+    arabic:
+      "سُبْحَانَ اللّٰهِ وَالْحَمْدُ لِلّٰهِ وَلَا إِلٰهَ إِلَّا اللّٰهُ وَاللّٰهُ أَكْبَرُ",
     poseKey: "salah_qiyam",
     repetitions: 1,
   },
@@ -201,11 +279,21 @@ export const BLOCKS: Record<string, RecitationBlock> = {
     key: "qunut",
     titleUr: "دعائے قنوت",
     titleEn: "Dua-e-Qunut",
-    textUr: "وتر کی تیسری رکعت میں سورہ فاتحہ اور سورت کے بعد دعائے قنوت پڑھیں، پھر رکوع کریں۔",
-    textEn: "In the third rakat of Witr recite Dua-e-Qunut after the Fatiha and surah, then bow.",
+    textUr: "وتر کی تیسری رکعت میں سورت کے بعد دعائے قنوت پڑھیں، پھر رکوع کریں۔",
+    textEn: "In the third rakat of Witr recite Dua-e-Qunut after the surah, then bow.",
     arabic:
       "اللّٰهُمَّ إِنَّا نَسْتَعِينُكَ وَنَسْتَغْفِرُكَ وَنُؤْمِنُ بِكَ وَنَتَوَكَّلُ عَلَيْكَ وَنُثْنِي عَلَيْكَ الْخَيْرَ وَنَشْكُرُكَ وَلَا نَكْفُرُكَ وَنَخْلَعُ وَنَتْرُكُ مَنْ يَفْجُرُكَ ۔ اللّٰهُمَّ إِيَّاكَ نَعْبُدُ وَلَكَ نُصَلِّي وَنَسْجُدُ وَلَكَ نَسْعَى وَنَحْفِدُ وَنَرْجُو رَحْمَتَكَ وَنَخْشَى عَذَابَكَ إِنَّ عَذَابَكَ بِالْكُفَّارِ مُلْحِقٌ",
     poseKey: "salah_qiyam",
+    repetitions: 1,
+  },
+  qunutTashie: {
+    key: "qunutTashie",
+    titleUr: "دعائے قنوت",
+    titleEn: "Qunut",
+    textUr: "دوسری رکعت میں سورت کے بعد، رکوع سے پہلے کھڑے ہو کر ہاتھ اٹھا کر یہ دعا پڑھیں۔",
+    textEn: "In the second rakat, after the surah and before Ruku, raise your hands and recite this dua.",
+    arabic: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+    poseKey: "salah_qauma",
     repetitions: 1,
   },
   salamRight: {
@@ -263,39 +351,25 @@ export type BuiltStep = {
   arabic: string;
   tag: string;
   poseKey: string;
+  blockKey: string;
   repetitions: number;
   audioUrls: string[];
 };
 
-const POSE_IMAGE: Record<string, string> = {
-  salah_niyyah: "/images/prayer/qiyam.jpg",
-  salah_takbir: "/images/prayer/qiyam.jpg",
-  salah_qiyam: "/images/prayer/qiyam.jpg",
-  salah_ruku: "/images/prayer/ruku.jpg",
-  salah_qauma: "/images/prayer/qiyam.jpg",
-  salah_sajda: "/images/prayer/sajdah.jpg",
-  salah_jalsa: "/images/prayer/jalsah.jpg",
-  salah_qaida: "/images/prayer/tashahhud.jpg",
-  salah_dua: "/images/prayer/tashahhud.jpg",
-  salah_salam_right: "/images/prayer/salam.jpg",
-  salah_salam_left: "/images/prayer/salam.jpg",
-};
-
-export function poseImage(poseKey: string) {
-  return POSE_IMAGE[poseKey] ?? "";
-}
-
-// Builds the complete order of one prayer: every rakat, every recitation,
-// the middle sitting, the final sitting, the dua and both salams.
-export function buildPrayerSteps(prayerKey: string): BuiltStep[] {
+// Builds the complete order of one prayer for one fiqh: every rakat, every
+// recitation, the middle sitting, the final sitting, the dua and both salams.
+export function buildPrayerSteps(prayerKey: string, fiqh: FiqhKey = "hanafi"): BuiltStep[] {
   const units = PRAYER_UNITS[prayerKey];
   if (!units) return [];
+  const rules = FIQH_RULES[fiqh] ?? FIQH_RULES.hanafi;
 
   const out: BuiltStep[] = [];
   let order = 0;
 
   const add = (block: RecitationBlock, kind: PrayerKind, rakat: number, tag?: string) => {
     order += 1;
+    const arabic =
+      block.key === "fatiha" && rules.ameen ? `${block.arabic} ۔ آمِين` : block.arabic;
     out.push({
       order,
       kind,
@@ -304,9 +378,10 @@ export function buildPrayerSteps(prayerKey: string): BuiltStep[] {
       titleEn: block.titleEn,
       textUr: block.textUr,
       textEn: block.textEn,
-      arabic: block.arabic,
+      arabic,
       tag: tag ?? `${KIND_LABELS[kind] ?? kind} · رکعت ${rakat}`,
       poseKey: block.poseKey,
+      blockKey: block.key,
       repetitions: block.repetitions,
       audioUrls: blockAudio(block.key),
     });
@@ -327,30 +402,35 @@ export function buildPrayerSteps(prayerKey: string): BuiltStep[] {
       rakat: 0,
       titleUr: `${label} ${count} رکعات شروع`,
       titleEn: `${label} ${count} rakats start`,
-      textUr:
-        kind === "fard"
-          ? `اب ${label} کی ${count} رکعات ادا کریں۔`
-          : `اب ${label} کی ${count} رکعات ادا کریں۔`,
+      textUr: `اب ${label} کی ${count} رکعات ادا کریں۔`,
       textEn: `Now pray the ${count} ${kind} rakats.`,
       arabic: "",
       tag: label,
       poseKey: "salah_niyyah",
+      blockKey: "unit",
       repetitions: 1,
       audioUrls: [],
     });
 
     for (let rakat = 1; rakat <= count; rakat++) {
       if (rakat === 1) add(BLOCKS.takbeer, kind, rakat);
-      if (rakat === 1) add(BLOCKS.sana, kind, rakat);
-      if (rakat === 1) add(BLOCKS.taawwudh, kind, rakat);
-      else add(BLOCKS.tasmiyah, kind, rakat);
+      if (rakat === 1 && rules.sana) add(BLOCKS.sana, kind, rakat);
+      if (rakat === 1 && rules.taawwudh) add(BLOCKS.taawwudh, kind, rakat);
 
+      // Bismillah is the first ayah of the Fatiha recording. It is never a
+      // separate step before the Fatiha.
       add(BLOCKS.fatiha, kind, rakat);
 
       const addSurah = kind !== "fard" || rakat <= 2;
-      if (addSurah) add(BLOCKS.surah, kind, rakat);
+      if (addSurah) {
+        if (rules.tasmiyahBeforeSurah) add(BLOCKS.tasmiyah, kind, rakat);
+        add(BLOCKS.surah, kind, rakat);
+      } else if (rules.tasbihatInFard) {
+        add(BLOCKS.tasbihat, kind, rakat);
+      }
 
-      if (kind === "witr" && rakat === 3) add(BLOCKS.qunut, kind, rakat);
+      if (rules.qunut === "witr" && kind === "witr" && rakat === 3) add(BLOCKS.qunut, kind, rakat);
+      if (rules.qunut === "second" && rakat === 2) add(BLOCKS.qunutTashie, kind, rakat);
 
       add(BLOCKS.ruku, kind, rakat);
       add(BLOCKS.qawmah, kind, rakat);
@@ -362,8 +442,7 @@ export function buildPrayerSteps(prayerKey: string): BuiltStep[] {
       if (rakat === 2 && count > 2) add(BLOCKS.qaidahUla, kind, rakat);
 
       if (rakat === count) {
-        if (count <= 2) add(BLOCKS.tashahhud, kind, rakat);
-        else add(BLOCKS.tashahhud, kind, rakat);
+        add(BLOCKS.tashahhud, kind, rakat);
         add(BLOCKS.durood, kind, rakat);
         add(BLOCKS.dua, kind, rakat);
         add(BLOCKS.salamRight, kind, rakat);

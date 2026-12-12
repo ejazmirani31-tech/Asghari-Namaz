@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { buildPrayerSteps, poseImage } from "../src/lib/prayerSequence";
+import { buildPrayerSteps, FIQH_KEYS } from "../src/lib/prayerSequence";
 
 const prisma = new PrismaClient();
 
@@ -57,6 +57,22 @@ const unitsByPrayer: Record<string, { kind: string; count: number; note?: string
   isha: [{ kind: "fard", count: 4 }, { kind: "sunnat", count: 2 }, { kind: "witr", count: 3 }],
 };
 
+// Starter photos that ship with the app. They are only the first data rows;
+// every photo can be replaced in the admin panel.
+const STARTER_POSE_IMAGES: Record<string, string> = {
+  salah_niyyah: "/images/prayer/qiyam.jpg",
+  salah_takbir: "/images/prayer/qiyam.jpg",
+  salah_qiyam: "/images/prayer/qiyam.jpg",
+  salah_ruku: "/images/prayer/ruku.jpg",
+  salah_qauma: "/images/prayer/qiyam.jpg",
+  salah_sajda: "/images/prayer/sajdah.jpg",
+  salah_jalsa: "/images/prayer/jalsah.jpg",
+  salah_qaida: "/images/prayer/tashahhud.jpg",
+  salah_dua: "/images/prayer/tashahhud.jpg",
+  salah_salam_right: "/images/prayer/salam.jpg",
+  salah_salam_left: "/images/prayer/salam.jpg",
+};
+
 async function seedPrayersAndUnits() {
   for (const p of prayers) {
     await prisma.prayer.create({
@@ -74,41 +90,55 @@ async function seedPrayersAndUnits() {
         introSk: p.introEn,
       },
     });
-    for (const s of buildPrayerSteps(p.key)) {
-      await prisma.step.create({
-        data: {
-          section: "salah",
-          prayerKey: p.key,
-          fiqh: "hanafi",
-          order: s.order,
-          titleUr: s.titleUr,
-          titleEn: s.titleEn,
-          titleSk: s.titleEn,
-          textUr: s.textUr,
-          textEn: s.textEn,
-          textSk: s.textEn,
-          arabic: s.arabic,
-          tag: s.tag,
-          imageUrl: poseImage(s.poseKey),
-          audioUrlAr: s.audioUrls.join(" "),
-          published: false,
-          repetitions: s.repetitions,
-        },
-      });
-    }
-    const units = unitsByPrayer[p.key] || [];
-    let o = 1;
-    for (const u of units) {
-      await prisma.unit.create({
-        data: {
-          prayerKey: p.key,
-          fiqh: "hanafi",
-          kind: u.kind,
-          count: u.count,
-          note: u.note || "",
-          order: o++,
-        },
-      });
+  }
+
+  for (const [poseKey, url] of Object.entries(STARTER_POSE_IMAGES)) {
+    await prisma.media.create({ data: { url, kind: "photo", poseKey, fiqh: "hanafi", altUr: "" } });
+  }
+  const media = await prisma.media.findMany({ where: { fiqh: "hanafi" } });
+  const mediaByPose = new Map(media.map((m) => [m.poseKey ?? "", m.id]));
+
+  const units = unitsByPrayer;
+  for (const fiqh of FIQH_KEYS) {
+    for (const p of prayers) {
+      for (const s of buildPrayerSteps(p.key, fiqh)) {
+        const mediaId = mediaByPose.get(s.poseKey) ?? null;
+        await prisma.step.create({
+          data: {
+            section: "salah",
+            prayerKey: p.key,
+            fiqh,
+            order: s.order,
+            titleUr: s.titleUr,
+            titleEn: s.titleEn,
+            titleSk: s.titleEn,
+            textUr: s.textUr,
+            textEn: s.textEn,
+            textSk: s.textEn,
+            arabic: s.arabic,
+            tag: s.tag,
+            poseKey: s.poseKey,
+            blockKey: s.blockKey,
+            audioUrlAr: s.audioUrls.join(" "),
+            mediaId,
+            published: Boolean(mediaId),
+            repetitions: s.repetitions,
+          },
+        });
+      }
+      let o = 1;
+      for (const u of units[p.key] || []) {
+        await prisma.unit.create({
+          data: {
+            prayerKey: p.key,
+            fiqh,
+            kind: u.kind,
+            count: u.count,
+            note: u.note || "",
+            order: o++,
+          },
+        });
+      }
     }
   }
 }

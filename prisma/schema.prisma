@@ -61,6 +61,8 @@ model Step {
   tag       String?
   repetitions Int    @default(1)
   imageUrl  String   @default("")
+  poseKey   String   @default("")
+  blockKey  String   @default("")
   audioUrl  String   @default("")
   audioUrlSk String  @default("")
   audioUrlAr String  @default("")
@@ -139,6 +141,8 @@ model Tasbeeh {
   nameSk    String   @default("")
   arabic    String
   target    Int      @default(33)
+  audioUrl  String   @default("")
+  audioUrlAr String  @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

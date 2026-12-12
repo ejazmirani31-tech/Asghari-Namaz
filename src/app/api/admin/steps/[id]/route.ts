@@ -20,6 +20,11 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const mediaId = "mediaId" in data ? data.mediaId : current.mediaId;
     if (!mediaId) return NextResponse.json({ error: "photo required" }, { status: 400 });
   }
+  if (data.mediaId) {
+    const media = await prisma.media.findUnique({ where: { id: String(data.mediaId) } });
+    if (!media) return NextResponse.json({ error: "photo not found" }, { status: 404 });
+    data.poseKey = media.poseKey ?? "";
+  }
   const step = await prisma.step.update({ where: { id }, data, include: { media: true } });
   return NextResponse.json(step);
 }
