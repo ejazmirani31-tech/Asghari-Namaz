@@ -217,6 +217,21 @@ export default function Home() {
           })}
         </div>
 
+        {/* Jumu'ah: its own section on the dashboard */}
+        <Link href="/learn/jumuah" className="card card-lit card-hover flex items-center gap-3 p-4">
+          <span className="icon-tile"><Mic2 className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="font-nastaliq text-lg leading-9 text-gold">جمعہ و خطبہ</span>
+              <span className="chip chip-gold">2 رکعت فرض</span>
+            </span>
+            <span className="mt-1 block text-xs leading-6 text-muted">
+              خطبہ اول • دونوں خطبوں کے درمیان بیٹھنا • خطبہ ثانی • عربی، اردو اور سرائیکی
+            </span>
+          </span>
+          <ChevronLeft className="h-5 w-5 flex-none text-gold" />
+        </Link>
+
         {/* CTA */}
         <Link href="/learn/wudu" className="btn-gold w-full text-base">
           <Sparkles className="h-5 w-5" />

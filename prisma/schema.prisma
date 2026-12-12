@@ -87,11 +87,20 @@ model Unit {
 
 model Khutba {
   id        String   @id @default(cuid())
+  slug      String   @default("")
+  order     Int      @default(0)
+  titleUr   String   @default("")
+  titleEn   String   @default("")
+  titleSk   String   @default("")
   textUr    String   @default("")
   textEn    String   @default("")
   textSk    String   @default("")
   arabic    String   @default("")
+  sourceRef String   @default("")
   audioUrl  String   @default("")
+  audioUrlUr String  @default("")
+  audioUrlSk String  @default("")
+  imageUrl  String   @default("")
   published Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

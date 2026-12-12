@@ -1,16 +1,25 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/auth";
+import { pickKhutbaFields } from "@/lib/khutbaFields";
 
 export async function GET() {
   if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const items = await prisma.khutba.findMany({ orderBy: { createdAt: "asc" } });
+  const items = await prisma.khutba.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
   return NextResponse.json(items);
 }
 
 export async function POST(req: Request) {
   if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const data = await req.json();
-  const k = await prisma.khutba.create({ data });
+  const body = await req.json();
+  const data = pickKhutbaFields(body);
+  if (!data.slug) {
+    // The first and the second khutba get a name, so each one is managed alone.
+    const count = await prisma.khutba.count();
+    data.slug = count === 0 ? "first" : `khutba-${count + 1}`;
+    data.order = count + 1;
+    data.titleUr = data.titleUr || (count === 0 ? "خطبہ اول" : "خطبہ ثانی");
+  }
+  const k = await prisma.khutba.create({ data: data as never });
   return NextResponse.json(k);
 }

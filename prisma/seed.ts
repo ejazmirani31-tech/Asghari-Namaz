@@ -1,6 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { buildPrayerSteps, FIQH_KEYS } from "../src/lib/prayerSequence";
+import { buildJumuahSteps } from "../src/lib/jumuahContent";
+import { KHUTBA_CONTENT } from "../src/lib/khutbaContent";
 
 const prisma = new PrismaClient();
 
@@ -71,6 +73,10 @@ const STARTER_POSE_IMAGES: Record<string, string> = {
   salah_dua: "/images/prayer/tashahhud.jpg",
   salah_salam_right: "/images/prayer/salam.jpg",
   salah_salam_left: "/images/prayer/salam.jpg",
+  jumuah_prep: "/images/prayer/qiyam.jpg",
+  jumuah_mosque: "/images/prayer/qiyam.jpg",
+  jumuah_khutba_listen: "/images/prayer/tashahhud.jpg",
+  jumuah_minbar: "/images/prayer/qiyam.jpg",
 };
 
 async function seedPrayersAndUnits() {
@@ -143,40 +149,60 @@ async function seedPrayersAndUnits() {
   }
 }
 
-const jumuahSteps = [
-  { order: 1, titleUr: "تیاری", titleEn: "Preparation", textUr: "جمعہ کے لیے غسل، صاف کپڑے اور خوشبو۔", textEn: "Ghusl, clean clothes, fragrance." },
-  { order: 2, titleUr: "مسجد جانا", titleEn: "Going to mosque", textUr: "وقت پر مسجد روانہ ہوں۔", textEn: "Leave for mosque on time." },
-  { order: 3, titleUr: "پہلی سنت", titleEn: "First Sunnah", textUr: "4 رکعت سنت پڑھیں۔", textEn: "Pray 4 sunnah rakats." },
-  { order: 4, titleUr: "اذان", titleEn: "Azan", textUr: "اذان سنیں اور جواب دیں۔", textEn: "Listen and respond to azan." },
-  { order: 5, titleUr: "خطبہ اول", titleEn: "Khutba 1", textUr: "خطبہ اول سنیں۔", textEn: "Listen to first khutba." },
-  { order: 6, titleUr: "مختصر بیٹھنا", titleEn: "Short sitting", textUr: "امام کے بیٹھنے پر مختصر بیٹھیں۔", textEn: "Short sitting when imam sits." },
-  { order: 7, titleUr: "خطبہ ثانی", titleEn: "Khutba 2", textUr: "خطبہ ثانی سنیں۔", textEn: "Listen to second khutba." },
-  { order: 8, titleUr: "2 فرض", titleEn: "2 Fard", textUr: "2 رکعت فرض پڑھیں۔", textEn: "Pray 2 fard rakats." },
-  { order: 9, titleUr: "بعد کی سنتیں", titleEn: "Sunnah after", textUr: "4 رکعت سنت پڑھیں۔", textEn: "Pray 4 sunnah rakats." },
-  { order: 10, titleUr: "ذکر اور دعا", titleEn: "Dhikr & Dua", textUr: "ذکر اور دعا کریں۔", textEn: "Dhikr and dua." },
-];
-
 async function seedJumuah() {
-  for (const s of jumuahSteps) {
-    await prisma.step.create({
-      data: {
-        section: "jumuah",
-        fiqh: "hanafi",
-        order: s.order,
-        titleUr: s.titleUr,
-        titleEn: s.titleEn,
-        titleSk: s.titleEn,
-        textUr: s.textUr,
-        textEn: s.textEn,
-        textSk: s.textEn,
-        arabic: "",
-        published: false,
-      } as any,
-    });
+  const media = await prisma.media.findMany({
+    where: { poseKey: { not: null } },
+    select: { id: true, url: true, poseKey: true, fiqh: true },
+  });
+  const pick = (poseKey: string, fiqh: string) =>
+    media.find((m) => m.poseKey === poseKey && m.fiqh === fiqh) ??
+    media.find((m) => m.poseKey === poseKey) ??
+    null;
+
+  for (const fiqh of FIQH_KEYS) {
+    for (const s of buildJumuahSteps(fiqh)) {
+      const image = pick(s.poseKey, fiqh);
+      await prisma.step.create({
+        data: {
+          section: "jumuah",
+          fiqh,
+          order: s.order,
+          titleUr: s.titleUr,
+          titleEn: s.titleEn,
+          titleSk: s.titleSk,
+          textUr: s.textUr,
+          textEn: s.textEn,
+          textSk: s.textSk,
+          arabic: s.arabic,
+          tag: s.tag,
+          poseKey: s.poseKey,
+          blockKey: s.blockKey,
+          repetitions: s.repetitions,
+          audioUrlAr: s.audioUrls.join(" "),
+          mediaId: image?.id ?? null,
+          imageUrl: image?.url ?? "",
+          published: Boolean(image),
+        },
+      });
+    }
   }
-  const khCount = await prisma.khutba.count();
-  if (khCount === 0) {
-    await prisma.khutba.create({ data: { textUr: "", textEn: "", published: true } });
+
+  for (const k of KHUTBA_CONTENT) {
+    await prisma.khutba.create({
+      data: {
+        slug: k.slug,
+        order: k.order,
+        titleUr: k.titleUr,
+        titleEn: k.titleEn,
+        titleSk: k.titleSk,
+        arabic: k.arabic,
+        textUr: k.textUr,
+        textEn: k.textEn,
+        textSk: k.textSk,
+        sourceRef: k.sourceRef,
+        published: true,
+      },
+    });
   }
 }
 
