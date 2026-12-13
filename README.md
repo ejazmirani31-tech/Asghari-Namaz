@@ -172,3 +172,18 @@ If `SUPER_ADMIN_PASSWORD` is not set on the host, the Super Admin password is
 the hash that was provisioned into `prisma/seed.db`, which is the local
 `ADMIN_PASSWORD` value in `.env.local`. Set the host variable to remove that
 dependency.
+
+## Change the Super Admin password
+
+Sign in at `/login?mode=admin`, open **ترتیبات** (`/admin/settings`) and use the
+**پاس ورڈ بدلیں** card. Enter the current password, the new password and the
+new password again. No email or reset link is needed.
+
+The new password is saved as a hash in the database, and the host setting
+`SUPER_ADMIN_PASSWORD` no longer opens the account. The change marks the
+account, so the host setting cannot put the old password back. Every other
+device is signed out. Only the Super Admin can use this card.
+
+If the new password is lost, set `SUPER_ADMIN_PASSWORD`, run
+`DATABASE_URL="file:./seed.db" npx tsx prisma/provision-auth.ts --apply`, commit
+`prisma/seed.db` and redeploy.

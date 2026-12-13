@@ -98,6 +98,10 @@ async function main() {
     console.log(`Closed older Super Admin: ${old.email}`);
   }
 
+  // The stored hash now matches the configured password again, so the older
+  // "password changed in Settings" mark must not block the login path.
+  await prisma.setting.deleteMany({ where: { key: "superAdminPasswordChangedAt" } });
+
   await prisma.auditLog.create({
     data: {
       actorId: superAdmin.id,

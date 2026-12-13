@@ -1,29 +1,23 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword, hashPassword, createToken, COOKIE_NAME } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-
-const OWNER_EMAIL = (process.env.SUPER_ADMIN_EMAIL || "ejazmirani31@gmail.com").toLowerCase();
-
-function sameSecret(a: string, b: string) {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
+import {
+  configuredOwnerPasswordMatches,
+  ownerPasswordChangedInApp,
+} from "@/lib/owner";
 
 // The hosted demo runs on a copy of the shipped database, so the stored hash
 // can be older than the password in the host settings. The configured owner
-// password always opens the Super Admin account, and the stored hash is then
-// replaced with it. Only the one Super Admin email can use this path.
+// password can open the Super Admin account, and the stored hash is then
+// replaced with it. Only the one Super Admin email can use this path, and it
+// stops working after the owner sets a new password in Settings.
 async function healOwnerPassword(
   user: { id: string; email: string; role: string },
   password: string,
 ) {
-  const configured = process.env.SUPER_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD;
-  if (!configured || configured.length < 8) return false;
-  if (user.email !== OWNER_EMAIL || user.role !== "SUPER_ADMIN") return false;
-  if (!sameSecret(password, configured)) return false;
+  if (!configuredOwnerPasswordMatches(user, password)) return false;
+  if (await ownerPasswordChangedInApp()) return false;
 
   await prisma.user.update({
     where: { id: user.id },
