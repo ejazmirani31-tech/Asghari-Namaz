@@ -52,9 +52,9 @@ export async function GET() {
   return NextResponse.json({ poses });
 }
 
-// Uses one picture for every step of a prayer action in one method (or in all
-// methods). The user app reads the same steps, so it shows the new photo at
-// the next page load.
+// Uses one picture for every step of a prayer action in one method. When the
+// admin asks for all three methods, each method gets its own media row with the
+// same picture, so a later replacement of one method cannot change the others.
 export async function POST(req: Request) {
   if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json();
@@ -70,13 +70,35 @@ export async function POST(req: Request) {
     if (!media) return NextResponse.json({ error: "photo not found" }, { status: 404 });
   }
 
-  const where = {
-    section: "salah",
-    poseKey,
-    ...(fiqh === "all" ? {} : { fiqh: fiqh as FiqhKey }),
-  };
+  if (fiqh === "all") {
+    if (!mediaId) {
+      const result = await prisma.step.updateMany({
+        where: { section: "salah", poseKey },
+        data: { mediaId: null, published: false },
+      });
+      return NextResponse.json({ ok: true, updated: result.count });
+    }
+    const source = await prisma.media.findUnique({ where: { id: mediaId } });
+    if (!source) return NextResponse.json({ error: "photo not found" }, { status: 404 });
+
+    let updated = 0;
+    for (const key of FIQH_KEYS) {
+      const own =
+        (await prisma.media.findFirst({ where: { poseKey, fiqh: key, url: source.url } })) ??
+        (await prisma.media.create({
+          data: { url: source.url, kind: "photo", poseKey, fiqh: key, altUr: source.altUr },
+        }));
+      const result = await prisma.step.updateMany({
+        where: { section: "salah", poseKey, fiqh: key },
+        data: { mediaId: own.id, published: true },
+      });
+      updated += result.count;
+    }
+    return NextResponse.json({ ok: true, updated });
+  }
+
   const result = await prisma.step.updateMany({
-    where,
+    where: { section: "salah", poseKey, fiqh: fiqh as FiqhKey },
     data: { mediaId, published: Boolean(mediaId) },
   });
   return NextResponse.json({ ok: true, updated: result.count });

@@ -9,7 +9,7 @@ import StepViewer from "@/components/StepViewer";
 import type { Step } from "@/components/StepViewer";
 import { useLang } from "@/contexts/LanguageContext";
 import { useFiqh } from "@/contexts/FiqhContext";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Play } from "lucide-react";
 
 const PRAYERS = ["fajr", "zuhr", "asr", "maghrib", "isha"];
 
@@ -92,6 +92,10 @@ function Inner() {
           <p className="mt-3 text-sm leading-8 text-ink/95">
             {lang === "en" ? prayer.introEn : lang === "sk" ? (prayer.introSk || prayer.introEn) : prayer.introUr}
           </p>
+          <Link href={`/learn/salah/${key}/lesson`} className="btn-gold mt-4 w-full">
+            <Play className="h-5 w-5" />
+            فول اسکرین سبق شروع کریں
+          </Link>
         </section>
 
         {/* Units */}

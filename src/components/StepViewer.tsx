@@ -14,6 +14,7 @@ export type Step = {
   textUr: string; textEn: string; textSk: string;
   arabic?: string;
   tag?: string | null;
+  blockKey?: string;
   audioUrl?: string;
   audioUrlSk?: string;
   audioUrlAr?: string;

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { useLang } from "@/contexts/LanguageContext";
 import Logo from "@/components/Logo";
 
@@ -10,8 +11,26 @@ const LANGS = [
   { code: "sk", label: "سرائیکی" },
 ] as const;
 
+type Session = { email: string; role: string; name?: string | null } | null;
+
 export default function Header() {
   const { lang, setLang, t } = useLang();
+  const [user, setUser] = useState<Session>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setUser(d.user ?? null))
+      .catch(() => setUser(null))
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const logout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/";
+  };
+
   return (
     <header className="glass sticky top-0 z-30">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2.5">
@@ -38,13 +57,48 @@ export default function Header() {
               </button>
             ))}
           </div>
-          <Link
-            href="/admin/login"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-line/90 text-muted transition-colors hover:border-gold/50 hover:text-gold"
-            aria-label={t("admin")}
-          >
-            <ShieldCheck className="h-4 w-4" />
-          </Link>
+
+          {user?.role === "SUPER_ADMIN" ? (
+            <Link
+              href="/admin"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-gold/50 text-gold transition-colors hover:bg-gold/10"
+              aria-label={t("admin")}
+              title="ایڈمن پینل"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </Link>
+          ) : null}
+
+          {loaded && user ? (
+            <button
+              type="button"
+              onClick={logout}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-line/90 text-muted transition-colors hover:border-gold/50 hover:text-gold"
+              aria-label={t("logout")}
+              title={user.name || user.email}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="flex h-9 items-center gap-1.5 rounded-full border border-line/90 px-3 text-muted transition-colors hover:border-gold/50 hover:text-gold"
+              aria-label={t("login")}
+            >
+              <LogIn className="h-4 w-4" />
+              <span className="text-[0.7rem]">{t("login")}</span>
+            </Link>
+          )}
+
+          {user && user.role === "USER" ? (
+            <span
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-line/90 text-muted sm:flex"
+              title={`${user.name || ""} ${user.email}`}
+              aria-label={`${t("home")}: ${user.email}`}
+            >
+              <UserRound className="h-4 w-4" />
+            </span>
+          ) : null}
         </div>
       </div>
     </header>

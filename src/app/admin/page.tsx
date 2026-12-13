@@ -3,17 +3,32 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
-import { Droplets, Sunrise, ScrollText, BookOpen, Images, Mic, Music, Headphones, ChevronLeft } from "lucide-react";
+import {
+  Droplets,
+  Sunrise,
+  ScrollText,
+  BookOpen,
+  Images,
+  Mic,
+  Music,
+  Headphones,
+  ChevronLeft,
+  Languages,
+  Users,
+} from "lucide-react";
 
 const tiles = [
-  { href: "/admin/wudu", label: "وضو کے مراحل", icon: Droplets },
-  { href: "/admin/salah", label: "نماز کے مراحل", icon: Sunrise },
-  { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText },
-  { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen },
   { href: "/admin/salah-images", label: "نماز کی تصاویر", icon: Images },
+  { href: "/admin/wudu-images", label: "وضو کی تصاویر", icon: Images },
   { href: "/admin/salah-audio", label: "نماز کی آواز", icon: Mic },
   { href: "/admin/quran-audio", label: "قرآن کی تلاوت", icon: Music },
   { href: "/admin/duas-tasbeeh-audio", label: "دعا و تسبیح آڈیو", icon: Headphones },
+  { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText },
+  { href: "/admin/translations", label: "اردو و سرائیکی ترجمہ", icon: Languages },
+  { href: "/admin/users", label: "یوزر مینجمنٹ", icon: Users },
+  { href: "/admin/wudu", label: "وضو کے مراحل", icon: Droplets },
+  { href: "/admin/salah", label: "نماز کے مراحل", icon: Sunrise },
+  { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen },
   { href: "/admin/media", label: "تمام تصاویر", icon: Images },
 ];
 
@@ -24,7 +39,7 @@ export default function AdminHome() {
 
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => {
-      if (!d.user || d.user.role !== "SUPER_ADMIN") router.push("/admin/login");
+      if (!d.user || d.user.role !== "SUPER_ADMIN") router.push("/login?mode=admin");
       else setUser(d.user);
     });
   }, [router]);

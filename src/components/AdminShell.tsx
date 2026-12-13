@@ -17,6 +17,8 @@ import {
   Mic,
   Music,
   Headphones,
+  Languages,
+  Users,
 } from "lucide-react";
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> };
@@ -37,18 +39,24 @@ const groups: NavGroup[] = [
       { href: "/admin/duas", label: "دعائیں", icon: Heart },
       { href: "/admin/azkar", label: "اذکار", icon: Sparkles },
       { href: "/admin/tasbeeh", label: "تسبیح", icon: Hash },
+      { href: "/admin/translations", label: "اردو و سرائیکی ترجمہ", icon: Languages },
     ],
   },
   {
     group: "ذرائع",
     items: [
       { href: "/admin/salah-images", label: "نماز کی تصاویر", icon: Images },
+      { href: "/admin/wudu-images", label: "وضو کی تصاویر", icon: Images },
       { href: "/admin/salah-audio", label: "نماز کی آواز", icon: Mic },
       { href: "/admin/quran-audio", label: "قرآن کی تلاوت", icon: Music },
       { href: "/admin/duas-tasbeeh-audio", label: "دعا و تسبیح آڈیو", icon: Headphones },
       { href: "/admin/media", label: "تمام تصاویر", icon: Images },
       { href: "/admin/prayers", label: "نمازوں کی معلومات", icon: Clock },
     ],
+  },
+  {
+    group: "انتظام",
+    items: [{ href: "/admin/users", label: "یوزر مینجمنٹ", icon: Users }],
   },
 ];
 
@@ -57,7 +65,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/admin/login";
+    window.location.href = "/login?mode=admin";
   };
 
   const isActive = (href: string) =>
@@ -93,7 +101,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <div className="mt-3 hidden lg:block">
           <div className="admin-locked">
             <Lock size={14} strokeWidth={1.8} />
-            <span>صرف مرد کی آواز اور تصویر</span>
+            <span>صرف سپر ایڈمن · صرف مرد کی آواز اور تصویر</span>
           </div>
           <button type="button" onClick={logout} className="admin-link mt-2 w-full text-[color:var(--danger)]">
             <LogOut size={18} strokeWidth={1.8} />

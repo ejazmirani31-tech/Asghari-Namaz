@@ -57,7 +57,10 @@ export default function AdminSalahImages() {
     fd.append("poseKey", pose.poseKey);
     fd.append("fiqh", fiqh);
 
-    let mediaId = info?.mediaId;
+    // With all three methods selected, always create a new picture row. The
+    // API then gives each method its own row, so a later change of one method
+    // never changes the other two.
+    let mediaId = allFiqh ? undefined : info?.mediaId;
     let res: Response;
     if (mediaId) {
       res = await fetch(`/api/admin/media/${mediaId}`, { method: "PUT", body: fd });
@@ -88,9 +91,15 @@ export default function AdminSalahImages() {
   const remove = async (pose: PoseRow) => {
     const info = pose.byFiqh[fiqh];
     if (!info) return;
+    if (!window.confirm(`${pose.label} کی تصویر حذف کریں؟`)) return;
     setBusy(pose.poseKey);
     setMsg("");
-    await fetch(`/api/admin/media/${info.mediaId}`, { method: "DELETE" });
+    if (allFiqh) {
+      const ids = FIQH_OPTIONS.map((f) => pose.byFiqh[f.value]?.mediaId).filter(Boolean) as string[];
+      for (const id of ids) await fetch(`/api/admin/media/${id}`, { method: "DELETE" });
+    } else {
+      await fetch(`/api/admin/media/${info.mediaId}`, { method: "DELETE" });
+    }
     await load();
     setBusy("");
     setMsg(`${pose.label} کی تصویر حذف ہو گئی۔ تصویر کے بغیر مرحلہ چھپ جاتا ہے۔`);

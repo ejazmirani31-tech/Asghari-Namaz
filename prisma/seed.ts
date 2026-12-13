@@ -22,6 +22,12 @@ const wuduSteps = [
 
 async function seedWudu() {
   for (const s of wuduSteps) {
+    // Each Wudu step gets its own picture row, so a replacement touches one
+    // step only.
+    const poseKey = `wudu_step_${s.order}`;
+    const media = await prisma.media.create({
+      data: { url: s.img, kind: "photo", poseKey, fiqh: "hanafi", altUr: s.titleUr },
+    });
     await prisma.step.create({
       data: {
         section: "wudu",
@@ -36,7 +42,9 @@ async function seedWudu() {
         arabic: (s as any).arabic || "",
         tag: s.tag || null,
         imageUrl: s.img,
-        published: false,
+        poseKey,
+        mediaId: media.id,
+        published: true,
         repetitions: (s as any).reps || 1,
       } as any,
     });
@@ -259,6 +267,20 @@ async function seedAdmin() {
   }
 }
 
+async function seedLearner() {
+  const email = (process.env.LEARNER_EMAIL || "user@asgharinamaz.local").toLowerCase();
+  const password = process.env.LEARNER_PASSWORD || "UserNamaz!2026";
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    console.log("Learner exists");
+    return;
+  }
+  await prisma.user.create({
+    data: { email, name: "Learner", role: "USER", passwordHash: await bcrypt.hash(password, 12) },
+  });
+  console.log("Learner created:", email);
+}
+
 async function main() {
   const stepCount = await prisma.step.count();
   if (stepCount === 0) {
@@ -278,6 +300,7 @@ async function main() {
   const khCount = await prisma.khutba.count();
   if (khCount === 0) await prisma.khutba.create({ data: { textUr: "", textEn: "", published: true } });
   await seedAdmin();
+  await seedLearner();
   console.log("Seed complete");
 }
 

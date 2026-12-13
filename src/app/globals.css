@@ -181,6 +181,42 @@ body {
   border-inline-start: 3px solid rgba(232, 201, 143, 0.65);
 }
 
+/* ---------- Fullscreen prayer lesson ---------- */
+.lesson-img {
+  animation: lessonIn 0.5s ease both;
+}
+@keyframes lessonIn {
+  from {
+    transform: scale(1.035);
+    filter: brightness(0.7);
+  }
+  to {
+    transform: scale(1);
+    filter: none;
+  }
+}
+
+.lesson-arabic {
+  font-size: clamp(0.98rem, 4.1vw, 1.32rem);
+  line-height: 2;
+  text-align: right;
+  word-spacing: 0.08em;
+}
+
+.lesson-word {
+  border-radius: 0.35rem;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.lesson-word.is-done {
+  color: #f4efe6;
+}
+.lesson-word.is-on {
+  color: #1a1206;
+  background: linear-gradient(135deg, #f5e1bc, #e8c98f);
+  padding: 0 0.12em;
+  box-shadow: 0 2px 10px -4px rgba(232, 201, 143, 0.8);
+}
+
 .divider-gold {
   height: 1px;
   border: 0;
