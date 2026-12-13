@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { isSaveError, saveImage } from "@/lib/uploads";
 
 // Replaces the picture of one media row. Every step that uses the row shows the
 // new picture at once, because the row id does not change.
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   const current = await prisma.media.findUnique({ where: { id } });
   if (!current) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -37,7 +37,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 // Deleting a picture also detaches it from its steps. A step without a picture
 // stays hidden, so the app never shows a prayer action without its photo.
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   await prisma.$transaction(async (tx) => {
     await tx.step.updateMany({ where: { mediaId: id }, data: { mediaId: null, published: false } });

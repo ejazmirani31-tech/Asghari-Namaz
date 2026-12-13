@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { isSaveError, saveImage } from "@/lib/uploads";
 
 // Khutbah photo upload. The picture is resized and saved like every other
 // admin photo, then the Super Admin saves the returned URL on the khutba.
 export async function POST(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const form = await req.formData();
   const file = form.get("file") as File | null;
   if (!file) return NextResponse.json({ error: "no file" }, { status: 400 });

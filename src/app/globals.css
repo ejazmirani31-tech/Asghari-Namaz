@@ -599,6 +599,28 @@ body {
   line-height: 1.8;
 }
 
+/* Light panels for the management dashboard. */
+.admin-light {
+  color-scheme: light;
+  color: #0f172a;
+}
+.admin-light input,
+.admin-light select,
+.admin-light textarea {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+.admin-light input::placeholder,
+.admin-light textarea::placeholder {
+  color: #94a3b8;
+}
+.admin-light .card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 10px 30px -26px rgba(15, 23, 42, 0.45);
+}
+
 /* ---------- Forms ---------- */
 input,
 select,

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 
 // One row per Wudu action, with its own image row. The action id is the step
 // id, so a replaced image touches only that step.
 export async function GET() {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const steps = await prisma.step.findMany({
     where: { section: "wudu" },
     orderBy: { order: "asc" },
@@ -24,7 +24,7 @@ export async function GET() {
 // Attaches a picture row to one Wudu step. The step becomes visible only when
 // it has a picture.
 export async function POST(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json();
   const stepId = String(body.stepId || "");
   const mediaId = body.mediaId ? String(body.mediaId) : null;

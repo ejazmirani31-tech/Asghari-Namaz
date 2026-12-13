@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requireAnyPermission, requirePermission } from "@/lib/auth";
 import { isSaveError, saveImage } from "@/lib/uploads";
 
 export async function GET() {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requireAnyPermission(["manageImages", "manageContent"]))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const media = await prisma.media.findMany({ orderBy: { createdAt: "desc" } });
   return NextResponse.json(media);
 }
 
 export async function POST(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const form = await req.formData();
   const file = form.get("file") as File | null;
   if (!file) return NextResponse.json({ error: "no file" }, { status: 400 });

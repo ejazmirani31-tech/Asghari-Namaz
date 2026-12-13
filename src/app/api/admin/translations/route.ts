@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { FIQH_KEYS, type FiqhKey } from "@/lib/prayerSequence";
 
 type StepRow = {
@@ -28,7 +28,7 @@ function pickFields(body: Record<string, unknown>) {
 // One list for the translation editor: prayer phrases by fiqh and block, the
 // Wudu and Jumu'ah steps,duas, azkar and the two khutbas.
 export async function GET() {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageTranslations"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const [salah, wudu, jumuah, duas, azkar, khutbas] = await Promise.all([
     prisma.step.findMany({
@@ -105,7 +105,7 @@ export async function GET() {
 // Saves the Urdu and Saraiki text. A prayer block changes in every rakat of
 // that fiqh at once, so the same phrase does not differ between rakats.
 export async function POST(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageTranslations"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json();
   const kind = String(body.kind || "");
   const fields = pickFields(body);

@@ -255,15 +255,24 @@ async function seedTasbeeh() {
 }
 
 async function seedAdmin() {
-  const email = process.env.ADMIN_EMAIL || "admin@asgharinamaz.local";
-  const password = process.env.ADMIN_PASSWORD || "ChangeMeStrong!2026";
+  const email = (process.env.SUPER_ADMIN_EMAIL || "ejazmirani31@gmail.com").toLowerCase();
+  const password = process.env.SUPER_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD;
+  if (!password || password.length < 8) {
+    throw new Error("Set SUPER_ADMIN_PASSWORD or ADMIN_PASSWORD before seeding the Super Admin.");
+  }
   const existing = await prisma.user.findUnique({ where: { email } });
   if (!existing) {
     const hash = await bcrypt.hash(password, 12);
-    await prisma.user.create({ data: { email, passwordHash: hash, name: "Super Admin", role: "SUPER_ADMIN" } });
-    console.log("Admin created:", email);
+    await prisma.user.create({
+      data: { email, passwordHash: hash, name: "Super Admin", role: "SUPER_ADMIN", status: "ACTIVE", permissions: "{}" },
+    });
+    console.log("Super Admin created:", email);
   } else {
-    console.log("Admin exists");
+    await prisma.user.update({
+      where: { id: existing.id },
+      data: { role: "SUPER_ADMIN", status: "ACTIVE" },
+    });
+    console.log("Super Admin exists:", email);
   }
 }
 
@@ -276,7 +285,7 @@ async function seedLearner() {
     return;
   }
   await prisma.user.create({
-    data: { email, name: "Learner", role: "USER", passwordHash: await bcrypt.hash(password, 12) },
+    data: { email, name: "Learner", role: "USER", status: "ACTIVE", permissions: "{}", passwordHash: await bcrypt.hash(password, 12) },
   });
   console.log("Learner created:", email);
 }

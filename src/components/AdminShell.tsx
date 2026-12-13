@@ -1,28 +1,24 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
-  LayoutDashboard,
-  Droplets,
-  Sunrise,
-  ScrollText,
-  BookOpen,
-  Heart,
-  Sparkles,
-  Hash,
-  Images,
-  Clock,
-  LogOut,
-  Lock,
-  Mic,
-  Music,
-  Headphones,
-  Languages,
-  Users,
+  LayoutDashboard, Droplets, Sunrise, ScrollText, BookOpen, Heart, Sparkles, Hash,
+  Images, Clock, LogOut, Lock, Mic, Music, Headphones, Languages, Users, UserCog,
+  ShieldCheck, KeyRound, Settings, History,
 } from "lucide-react";
+import type { PermissionKey } from "@/lib/roles";
+import { hasPermission, roleLabel } from "@/lib/roles";
 
-type NavItem = { href: string; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> };
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  permission?: PermissionKey;
+  superOnly?: boolean;
+};
 type NavGroup = { group: string; items: NavItem[] };
+type Me = { id: string; email: string; name: string | null; role: string; permissions: PermissionKey[] };
 
 const groups: NavGroup[] = [
   {
@@ -32,36 +28,57 @@ const groups: NavGroup[] = [
   {
     group: "مواد",
     items: [
-      { href: "/admin/wudu", label: "وضو", icon: Droplets },
-      { href: "/admin/salah", label: "نمازیں", icon: Sunrise },
-      { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText },
-      { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen },
-      { href: "/admin/duas", label: "دعائیں", icon: Heart },
-      { href: "/admin/azkar", label: "اذکار", icon: Sparkles },
-      { href: "/admin/tasbeeh", label: "تسبیح", icon: Hash },
-      { href: "/admin/translations", label: "اردو و سرائیکی ترجمہ", icon: Languages },
+      { href: "/admin/wudu", label: "وضو", icon: Droplets, permission: "manageContent" },
+      { href: "/admin/salah", label: "نمازیں", icon: Sunrise, permission: "manageContent" },
+      { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText, permission: "manageContent" },
+      { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen, permission: "manageContent" },
+      { href: "/admin/duas", label: "دعائیں", icon: Heart, permission: "manageContent" },
+      { href: "/admin/azkar", label: "اذکار", icon: Sparkles, permission: "manageContent" },
+      { href: "/admin/tasbeeh", label: "تسبیح", icon: Hash, permission: "manageContent" },
+      { href: "/admin/translations", label: "اردو و سرائیکی ترجمہ", icon: Languages, permission: "manageTranslations" },
     ],
   },
   {
     group: "ذرائع",
     items: [
-      { href: "/admin/salah-images", label: "نماز کی تصاویر", icon: Images },
-      { href: "/admin/wudu-images", label: "وضو کی تصاویر", icon: Images },
-      { href: "/admin/salah-audio", label: "نماز کی آواز", icon: Mic },
-      { href: "/admin/quran-audio", label: "قرآن کی تلاوت", icon: Music },
-      { href: "/admin/duas-tasbeeh-audio", label: "دعا و تسبیح آڈیو", icon: Headphones },
-      { href: "/admin/media", label: "تمام تصاویر", icon: Images },
-      { href: "/admin/prayers", label: "نمازوں کی معلومات", icon: Clock },
+      { href: "/admin/salah-images", label: "نماز کی تصاویر", icon: Images, permission: "manageImages" },
+      { href: "/admin/wudu-images", label: "وضو کی تصاویر", icon: Images, permission: "manageImages" },
+      { href: "/admin/salah-audio", label: "نماز کی آواز", icon: Mic, permission: "manageAudio" },
+      { href: "/admin/quran-audio", label: "قرآن کی تلاوت", icon: Music, permission: "manageAudio" },
+      { href: "/admin/duas-tasbeeh-audio", label: "دعا و تسبیح آڈیو", icon: Headphones, permission: "manageAudio" },
+      { href: "/admin/media", label: "تمام تصاویر", icon: Images, permission: "manageImages" },
+      { href: "/admin/prayers", label: "نمازوں کی معلومات", icon: Clock, permission: "manageContent" },
     ],
   },
   {
     group: "انتظام",
-    items: [{ href: "/admin/users", label: "یوزر مینجمنٹ", icon: Users }],
+    items: [
+      { href: "/admin/users", label: "یوزر مینجمنٹ", icon: Users, permission: "manageUsers" },
+      { href: "/admin/admins", label: "ایڈمن مینجمنٹ", icon: UserCog, permission: "manageAdmins" },
+      { href: "/admin/permissions", label: "اجازتیں", icon: ShieldCheck, superOnly: true },
+      { href: "/admin/audit", label: "آڈٹ لاگ", icon: History, superOnly: true },
+      { href: "/admin/settings", label: "ترتیبات", icon: Settings, permission: "manageSettings" },
+    ],
   },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [me, setMe] = useState<Me | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => {
+        const user = d.user as Me | null;
+        if (!user || user.role === "USER") {
+          window.location.href = "/login?mode=admin";
+          return;
+        }
+        setMe(user);
+      })
+      .catch(() => {});
+  }, []);
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -70,6 +87,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   const isActive = (href: string) =>
     href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+
+  const canSee = (item: NavItem) => {
+    if (!me) return item.href === "/admin";
+    if (me.role === "SUPER_ADMIN") return true;
+    if (item.superOnly) return false;
+    if (!item.permission) return true;
+    return hasPermission(me.role, me.permissions, item.permission);
+  };
 
   return (
     <div className="admin-shell">
@@ -85,24 +110,35 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </div>
 
         <nav className="admin-nav no-scrollbar" aria-label="ایڈمن مینو">
-          {groups.map((g) => (
-            <div key={g.group} className="contents lg:block">
-              <div className="admin-group hidden lg:block">{g.group}</div>
-              {g.items.map((it) => (
-                <Link key={it.href} href={it.href} className="admin-link" data-active={isActive(it.href)}>
-                  <it.icon size={18} strokeWidth={1.8} />
-                  <span>{it.label}</span>
-                </Link>
-              ))}
-            </div>
-          ))}
+          {groups.map((g) => {
+            const items = g.items.filter(canSee);
+            if (!items.length) return null;
+            return (
+              <div key={g.group} className="contents lg:block">
+                <div className="admin-group hidden lg:block">{g.group}</div>
+                {items.map((it) => (
+                  <Link key={it.href} href={it.href} className="admin-link" data-active={isActive(it.href)}>
+                    <it.icon size={18} strokeWidth={1.8} />
+                    <span>{it.label}</span>
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="mt-3 hidden lg:block">
           <div className="admin-locked">
             <Lock size={14} strokeWidth={1.8} />
-            <span>صرف سپر ایڈمن · صرف مرد کی آواز اور تصویر</span>
+            <span>
+              {me ? `${roleLabel(me.role)} · ${me.role === "SUPER_ADMIN" ? "تمام اجازتیں" : `${me.permissions.length} اجازتیں`}` : "لوڈ ہو رہا ہے…"}
+            </span>
           </div>
+          {me && (
+            <p className="mt-2 truncate px-1 text-[0.65rem] text-[color:var(--muted)]" dir="ltr">
+              {me.email}
+            </p>
+          )}
           <button type="button" onClick={logout} className="admin-link mt-2 w-full text-[color:var(--danger)]">
             <LogOut size={18} strokeWidth={1.8} />
             <span>لاگ آؤٹ</span>

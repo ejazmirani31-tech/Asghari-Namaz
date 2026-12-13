@@ -1,46 +1,77 @@
 "use client";
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookOpen, Lock, ShieldCheck } from "lucide-react";
+import { BookOpen, Lock, ShieldCheck, UserPlus } from "lucide-react";
 
 type Door = "admin" | "user";
+type Tab = "login" | "register";
+
+function safeNext(raw: string | null, fallback: string) {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return fallback;
+  return raw;
+}
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const initial: Door = params.get("mode") === "user" ? "user" : "admin";
+  // New visitors land on the learning door, where Create New Account is
+  // visible. Admin links add ?mode=admin to open the admin door directly.
+  const initial: Door = params.get("mode") === "admin" ? "admin" : "user";
   const [door, setDoor] = useState<Door>(initial);
+  const [tab, setTab] = useState<Tab>("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const choose = (next: Door) => {
     setDoor(next);
+    setTab("login");
     setError("");
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError("");
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, mode: door }),
-    });
-    setLoading(false);
-    if (res.ok) {
-      const next = params.get("next");
-      if (door === "admin") router.push(next && next.startsWith("/admin") ? next : "/admin");
-      else router.push("/");
+    if (tab === "register" && password !== confirm) {
+      setError("دونوں پاس ورڈ ایک جیسے نہیں ہیں۔");
       return;
     }
-    setError(
-      door === "admin"
-        ? "ایڈمن ای میل یا پاس ورڈ غلط ہے۔ صرف سپر ایڈمن داخل ہو سکتا ہے۔"
-        : "یوزر ای میل یا پاس ورڈ غلط ہے۔",
-    );
+    setLoading(true);
+
+    const registering = door === "user" && tab === "register";
+    const res = await fetch(registering ? "/api/auth/register" : "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        registering ? { name, email, password } : { email, password, mode: door },
+      ),
+    });
+    const data = await res.json().catch(() => ({}));
+    setLoading(false);
+
+    if (res.ok) {
+      const fallback = door === "admin" ? "/admin" : "/";
+      const next = safeNext(params.get("next"), fallback);
+      if (door === "admin" && !next.startsWith("/admin")) router.push("/admin");
+      else router.push(next);
+      router.refresh();
+      return;
+    }
+
+    const code = String(data.error || "");
+    if (code === "email exists") setError("یہ ای میل پہلے سے رجسٹرڈ ہے۔ لاگ ان کریں۔");
+    else if (code === "weak password") setError("پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔");
+    else if (code === "bad email" || code === "bad name") setError("نام اور ای میل درست کریں۔");
+    else if (code === "registration closed") setError("نئے اکاؤنٹس فی الحال بند ہیں۔ ایڈمن سے رابطہ کریں۔");
+    else if (code === "deactivated") setError("یہ اکاؤنٹ غیر فعال ہے۔ ایڈمن سے دوبارہ فعال کرنے کو کہیں۔");
+    else if (code === "not admin") setError("یہ اکاؤنٹ ایڈمن پینل کے لیے مجاز نہیں۔");
+    else if (code === "not user") setError("یہ ایڈمن اکاؤنٹ ہے۔ ایڈمن لاگ ان استعمال کریں۔");
+    else if (door === "admin") setError("ایڈمن ای میل یا پاس ورڈ غلط ہے۔");
+    else setError("ای میل یا پاس ورڈ غلط ہے۔");
   };
 
   return (
@@ -50,10 +81,9 @@ function LoginForm() {
           {door === "admin" ? <Lock size={22} strokeWidth={1.8} /> : <BookOpen size={22} strokeWidth={1.8} />}
         </span>
         <h1 className="page-title text-2xl">اصغری نماز</h1>
-        <p className="eyebrow">welcome · login</p>
+        <p className="eyebrow">welcome · account</p>
       </div>
 
-      {/* Two separate doors, not a hidden button. */}
       <div className="seg" role="group" aria-label="لاگ ان کی قسم">
         <button type="button" className="seg-btn" data-active={door === "admin"} onClick={() => choose("admin")}>
           <span className="inline-flex items-center gap-1.5">
@@ -69,11 +99,51 @@ function LoginForm() {
         </button>
       </div>
 
+      {door === "user" && (
+        <div className="flex rounded-full border border-line/80 bg-bg/50 p-0.5" role="tablist" aria-label="یوزر اکاؤنٹ">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "login"}
+            onClick={() => { setTab("login"); setError(""); }}
+            className={`flex-1 rounded-full px-3 py-2 text-sm ${tab === "login" ? "bg-gold font-semibold text-[#1A1206]" : "text-muted"}`}
+          >
+            لاگ ان
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "register"}
+            onClick={() => { setTab("register"); setError(""); }}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm ${tab === "register" ? "bg-gold font-semibold text-[#1A1206]" : "text-muted"}`}
+          >
+            <UserPlus size={14} strokeWidth={2} />
+            نیا اکاؤنٹ بنائیں
+          </button>
+        </div>
+      )}
+
       <p className="text-center text-xs leading-6 text-[color:var(--muted)]">
         {door === "admin"
-          ? "صرف مجاز سپر ایڈمن۔ تصاویر، آواز اور صارفین یہاں سے سنبھالیں۔"
-          : "عام سیکھنے والے صارف۔ نماز، وضو، دعائیں اور اذکار۔"}
+          ? "سپر ایڈمن اور مجاز ایڈمن۔ ہر ایڈمن صرف دی گئی اجازت کے مطابق کام کرے گا۔"
+          : tab === "register"
+            ? "نام، ای میل اور پاس ورڈ سے نیا اکاؤنٹ بنائیں۔ اکاؤنٹ فوراً فعال ہو جائے گا۔"
+            : "عام سیکھنے والے صارف۔ نماز، وضو، دعائیں اور اذکار۔"}
       </p>
+
+      {tab === "register" && door === "user" && (
+        <label className="field">
+          <span>نام</span>
+          <input
+            type="text"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            minLength={2}
+            required
+          />
+        </label>
+      )}
 
       <label className="field">
         <span>ای میل</span>
@@ -91,12 +161,28 @@ function LoginForm() {
         <input
           dir="ltr"
           type="password"
-          autoComplete="current-password"
+          autoComplete={tab === "register" ? "new-password" : "current-password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          minLength={tab === "register" ? 8 : undefined}
           required
         />
       </label>
+
+      {tab === "register" && door === "user" && (
+        <label className="field">
+          <span>پاس ورڈ دوبارہ لکھیں</span>
+          <input
+            dir="ltr"
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            minLength={8}
+            required
+          />
+        </label>
+      )}
 
       {error && (
         <div className="admin-badge w-full justify-center whitespace-normal text-center" data-tone="danger">
@@ -105,11 +191,22 @@ function LoginForm() {
       )}
 
       <button type="submit" disabled={loading} className="btn-gold w-full disabled:opacity-50">
-        {door === "admin" ? <ShieldCheck size={18} strokeWidth={1.8} /> : <BookOpen size={18} strokeWidth={1.8} />}
-        {loading ? "لوڈ ہو رہا ہے…" : "لاگ ان"}
+        {door === "admin" ? <ShieldCheck size={18} strokeWidth={1.8} /> : tab === "register" ? <UserPlus size={18} strokeWidth={1.8} /> : <BookOpen size={18} strokeWidth={1.8} />}
+        {loading ? "لوڈ ہو رہا ہے…" : tab === "register" && door === "user" ? "اکاؤنٹ بنائیں" : "لاگ ان"}
       </button>
 
-      <p className="text-center text-[0.7rem] text-[color:var(--muted)]">صرف مرد کی آواز اور تصویر</p>
+      <div className="flex items-center justify-between gap-2 text-[0.7rem]">
+        <Link href={`/forgot-password?mode=${door}`} className="text-[color:var(--muted)] hover:text-gold">
+          پاس ورڈ بھول گئے؟
+        </Link>
+        <Link href="/" className="text-[color:var(--muted)] hover:text-gold">
+          ہوم
+        </Link>
+      </div>
+
+      <p className="text-center text-[0.65rem] leading-5 text-[color:var(--muted)]">
+        پاس ورڈ محفوظ ہیش کے ساتھ اسٹور ہوتا ہے۔ آپ کا اکاؤنٹ اور سیکھنے کا ریکارڈ محفوظ رہتا ہے۔
+      </p>
     </form>
   );
 }

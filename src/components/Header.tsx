@@ -58,7 +58,7 @@ export default function Header() {
             ))}
           </div>
 
-          {user?.role === "SUPER_ADMIN" ? (
+          {user && user.role !== "USER" ? (
             <Link
               href="/admin"
               className="flex h-9 w-9 items-center justify-center rounded-full border border-gold/50 text-gold transition-colors hover:bg-gold/10"

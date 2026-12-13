@@ -1,16 +1,34 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { jwtVerify } from "jose";
 
-// First gate for every /admin page. The admin layout checks the session again
-// on the server, so a page is protected even when no fixed secret is set.
-const CONFIGURED_SECRET = process.env.JWT_SECRET;
-const DEV_SECRET = "dev-secret-change-me-please-32chars-min";
-const SECRET =
-  CONFIGURED_SECRET || (process.env.NODE_ENV !== "production" ? DEV_SECRET : "");
+const PRIVATE_PAGES = ["/learn", "/duas", "/azkar", "/voice"];
+
+function isPrivatePage(pathname: string) {
+  return PRIVATE_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+// The token cannot know that a Super Admin deactivated the account one second
+// ago. Only the database can. The auth endpoint performs that check, so the
+// middleware asks it before a protected page is rendered. This also makes the
+// redirect a real 307 instead of a redirect thrown after streaming has begun.
+async function activeSession(req: NextRequest) {
+  const token = req.cookies.get("asghari_session")?.value;
+  if (!token) return null;
+  try {
+    const res = await fetch(new URL("/api/auth/me", req.url), {
+      headers: { cookie: `asghari_session=${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user?: { role?: string } | null };
+    return data.user && data.user.role ? data.user : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, search } = req.nextUrl;
 
   if (pathname === "/admin/login") {
     const url = req.nextUrl.clone();
@@ -19,25 +37,27 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  const token = req.cookies.get("asghari_session")?.value;
-  const toLogin = () => {
+  const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
+  const privatePage = isPrivatePage(pathname);
+  if (!isAdminPage && !privatePage) return NextResponse.next();
+
+  const toLogin = (mode: "admin" | "user", next = pathname) => {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
-    url.search = "?mode=admin";
+    url.search = `?mode=${mode}&next=${encodeURIComponent(next + (search || ""))}`;
     return NextResponse.redirect(url);
   };
-  if (!token) return toLogin();
-  if (!SECRET) return NextResponse.next();
 
-  try {
-    const { payload } = await jwtVerify(token, new TextEncoder().encode(SECRET));
-    if (payload.role !== "SUPER_ADMIN") return toLogin();
-  } catch {
-    return toLogin();
+  const user = await activeSession(req);
+  if (!user) return toLogin(isAdminPage ? "admin" : "user", isAdminPage ? "/admin" : pathname);
+
+  if (isAdminPage && user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") {
+    return toLogin("admin", "/admin");
   }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/learn/:path*", "/duas/:path*", "/azkar/:path*", "/voice/:path*"],
 };

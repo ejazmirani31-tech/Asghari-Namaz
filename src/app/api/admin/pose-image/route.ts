@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { FIQH_KEYS, type FiqhKey } from "@/lib/prayerSequence";
 import { POSES } from "@/lib/mediaPoses";
 
@@ -15,7 +15,7 @@ function emptyByFiqh() {
 // One row per prayer action, with the picture that each method uses now and
 // how many steps use it. The image admin section reads this list.
 export async function GET() {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const steps = await prisma.step.findMany({
     where: { section: "salah" },
@@ -56,7 +56,7 @@ export async function GET() {
 // admin asks for all three methods, each method gets its own media row with the
 // same picture, so a later replacement of one method cannot change the others.
 export async function POST(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageImages"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json();
   const poseKey = String(body.poseKey || "");
   const fiqh = String(body.fiqh || "");

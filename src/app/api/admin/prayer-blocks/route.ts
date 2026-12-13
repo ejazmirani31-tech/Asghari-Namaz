@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSuperAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { FIQH_KEYS, type FiqhKey } from "@/lib/prayerSequence";
 import { blockAudio } from "@/lib/prayerRecitations";
 
@@ -27,7 +28,7 @@ function isFiqh(value: string): value is FiqhKey {
 // One card per recitation block: takbeer, Fatiha, ruku and so on. The prayer
 // audio and Quran audio sections read this list.
 export async function GET(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await requirePermission("manageAudio"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const url = new URL(req.url);
   const fiqh = url.searchParams.get("fiqh") || "hanafi";
   if (!isFiqh(fiqh)) return NextResponse.json({ error: "bad fiqh" }, { status: 400 });
@@ -86,7 +87,8 @@ export async function GET(req: Request) {
 // Sets, adds or removes the recorded audio of one block in every rakat of the
 // selected fiqh method.
 export async function POST(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const actor = await requirePermission("manageAudio");
+  if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json();
   const fiqh = String(body.fiqh || "");
   const blockKey = String(body.blockKey || "");
@@ -121,6 +123,9 @@ export async function POST(req: Request) {
       prisma.step.update({ where: { id }, data: { audioUrlAr } }),
     ),
   );
+  await audit(actor, "prayer_audio_changed", {
+    detail: `${fiqh}:${blockKey}:${action}`,
+  });
 
   return NextResponse.json({ ok: true, steps: steps.length });
 }

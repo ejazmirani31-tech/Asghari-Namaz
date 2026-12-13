@@ -3,64 +3,39 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
+import type { PermissionKey } from "@/lib/roles";
+import { hasPermission, roleLabel } from "@/lib/roles";
 import {
-  Droplets,
-  Sunrise,
-  ScrollText,
-  BookOpen,
-  Images,
-  Mic,
-  Music,
-  Headphones,
-  ChevronLeft,
-  Languages,
-  Users,
+  Users, UserCheck, UserX, ShieldCheck, UserCog, KeyRound, BookOpen,
+  Images, Mic, Languages, Settings, ChevronLeft, LayoutGrid,
 } from "lucide-react";
 
-const tiles = [
-  { href: "/admin/salah-images", label: "نماز کی تصاویر", icon: Images },
-  { href: "/admin/wudu-images", label: "وضو کی تصاویر", icon: Images },
-  { href: "/admin/salah-audio", label: "نماز کی آواز", icon: Mic },
-  { href: "/admin/quran-audio", label: "قرآن کی تلاوت", icon: Music },
-  { href: "/admin/duas-tasbeeh-audio", label: "دعا و تسبیح آڈیو", icon: Headphones },
-  { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText },
-  { href: "/admin/translations", label: "اردو و سرائیکی ترجمہ", icon: Languages },
-  { href: "/admin/users", label: "یوزر مینجمنٹ", icon: Users },
-  { href: "/admin/wudu", label: "وضو کے مراحل", icon: Droplets },
-  { href: "/admin/salah", label: "نماز کے مراحل", icon: Sunrise },
-  { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen },
-  { href: "/admin/media", label: "تمام تصاویر", icon: Images },
-];
+type Me = { email: string; name: string | null; role: string; permissions: PermissionKey[] };
+type Stats = { totalUsers: number; activeUsers: number; deactivatedUsers: number; totalAdmins: number };
 
 export default function AdminHome() {
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
-  const [stats, setStats] = useState<any>({ steps: 0, prayers: 0, duas: 0, azkar: 0 });
+  const [me, setMe] = useState<Me | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth/me").then((r) => r.json()).then((d) => {
-      if (!d.user || d.user.role !== "SUPER_ADMIN") router.push("/login?mode=admin");
-      else setUser(d.user);
-    });
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.user || d.user.role === "USER") router.push("/login?mode=admin");
+        else setMe(d.user);
+      })
+      .catch(() => {});
   }, [router]);
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/admin/steps").then((r) => r.json()).catch(() => []),
-      fetch("/api/admin/prayers").then((r) => r.json()).catch(() => []),
-      fetch("/api/admin/duas").then((r) => r.json()).catch(() => []),
-      fetch("/api/admin/azkar").then((r) => r.json()).catch(() => []),
-    ]).then(([s, p, d, a]) => {
-      setStats({
-        steps: Array.isArray(s) ? s.length : 0,
-        prayers: Array.isArray(p) ? p.length : 0,
-        duas: Array.isArray(d) ? d.length : 0,
-        azkar: Array.isArray(a) ? a.length : 0,
-      });
-    });
+    fetch("/api/admin/stats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setStats)
+      .catch(() => setStats(null));
   }, []);
 
-  if (!user)
+  if (!me) {
     return (
       <div className="admin-shell">
         <div className="admin-main flex items-center justify-center">
@@ -68,40 +43,91 @@ export default function AdminHome() {
         </div>
       </div>
     );
+  }
+
+  const allowed = (permission: PermissionKey) =>
+    hasPermission(me.role, me.permissions, permission);
+  const isSuper = me.role === "SUPER_ADMIN";
 
   const cards = [
-    { label: "مراحل", value: stats.steps },
-    { label: "نمازیں", value: stats.prayers },
-    { label: "دعائیں", value: stats.duas },
-    { label: "اذکار", value: stats.azkar },
+    { label: "کل صارفین", value: stats?.totalUsers, icon: Users, tone: "bg-sky-50 text-sky-700 border-sky-100" },
+    { label: "فعال صارفین", value: stats?.activeUsers, icon: UserCheck, tone: "bg-emerald-50 text-emerald-700 border-emerald-100" },
+    { label: "غیر فعال صارفین", value: stats?.deactivatedUsers, icon: UserX, tone: "bg-rose-50 text-rose-700 border-rose-100" },
+    { label: "کل ایڈمن", value: stats?.totalAdmins, icon: ShieldCheck, tone: "bg-amber-50 text-amber-700 border-amber-100" },
   ];
+
+  const actions = [
+    { href: "/admin/users", label: "یوزر مینجمنٹ", caption: "اکاؤنٹ، تلاش، فعال یا غیر فعال", icon: Users, show: allowed("manageUsers") },
+    { href: "/admin/admins", label: "ایڈمن مینجمنٹ", caption: "ایڈمن بنائیں یا ہٹائیں", icon: UserCog, show: isSuper || allowed("manageAdmins") },
+    { href: "/admin/permissions", label: "اجازتیں", caption: "ہر ایڈمن کی اجازت مقرر کریں", icon: KeyRound, show: isSuper },
+    { href: "/admin/salah", label: "مواد کا انتظام", caption: "نماز، دعا، اذکار اور خطبے", icon: BookOpen, show: allowed("manageContent") },
+    { href: "/admin/salah-images", label: "تصاویر", caption: "نماز اور وضو کی تصاویر", icon: Images, show: allowed("manageImages") },
+    { href: "/admin/salah-audio", label: "آواز", caption: "نماز، قرآن، دعا کی آواز", icon: Mic, show: allowed("manageAudio") },
+    { href: "/admin/translations", label: "ترجمہ", caption: "اردو اور سرائیکی متن", icon: Languages, show: allowed("manageTranslations") },
+    { href: "/admin/settings", label: "ترتیبات", caption: "رجسٹریشن اور عام ترتیبات", icon: Settings, show: allowed("manageSettings") },
+  ].filter((a) => a.show);
 
   return (
     <AdminShell>
-      <h1 className="admin-title">ڈیش بورڈ</h1>
-      <p className="admin-sub">خوش آمدید {user.email}</p>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {cards.map((s) => (
-          <div key={s.label} className="card p-4">
-            <div className="text-sm text-[color:var(--muted)]">{s.label}</div>
-            <div className="font-inter text-3xl font-bold text-[color:var(--gold)]">
-              {s.value}
-            </div>
+      <div className="-mx-1 rounded-3xl bg-[#f6f7fb] p-4 text-slate-900 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-400">Dashboard</p>
+            <h1 className="mt-1 text-2xl font-bold leading-9 text-slate-900">ایڈمن ڈیش بورڈ</h1>
+            <p className="mt-1 text-xs leading-6 text-slate-500">
+              خوش آمدید، {me.name || me.email} · {roleLabel(me.role)}
+            </p>
           </div>
-        ))}
-      </div>
+          <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm">
+            {isSuper ? "مکمل رسائی" : `${me.permissions.length} اجازتیں`}
+          </span>
+        </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {tiles.map((t) => (
-          <Link key={t.href} href={t.href} className="card card-hover flex items-center gap-3 p-4">
-            <span className="icon-tile">
-              <t.icon size={20} strokeWidth={1.8} />
-            </span>
-            <span className="font-semibold">{t.label}</span>
-            <ChevronLeft size={18} strokeWidth={1.8} className="ms-auto text-[color:var(--muted)]" />
-          </Link>
-        ))}
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {cards.map((card) => (
+            <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.4)]">
+              <div className={`flex h-9 w-9 items-center justify-center rounded-xl border ${card.tone}`}>
+                <card.icon size={18} strokeWidth={1.8} />
+              </div>
+              <p className="mt-3 text-2xl font-bold leading-8 text-slate-900">{card.value ?? "…"}</p>
+              <p className="text-xs text-slate-500">{card.label}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 flex items-center gap-2">
+          <LayoutGrid size={17} strokeWidth={1.8} className="text-slate-400" />
+          <h2 className="text-sm font-semibold text-slate-700">انتظام</h2>
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {actions.map((action) => (
+            <Link
+              key={action.href}
+              href={action.href}
+              className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_10px_30px_-26px_rgba(15,23,42,0.45)] transition hover:border-amber-300 hover:shadow-md"
+            >
+              <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                <action.icon size={19} strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-slate-900">{action.label}</span>
+                <span className="mt-0.5 block text-[0.7rem] leading-5 text-slate-500">{action.caption}</span>
+              </span>
+              <ChevronLeft size={17} strokeWidth={1.8} className="text-slate-300 group-hover:text-amber-600" />
+            </Link>
+          ))}
+          {actions.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-500 sm:col-span-2 xl:col-span-3">
+              ابھی کوئی اجازت مقرر نہیں۔ سپر ایڈمن سے اجازت لیں۔
+            </p>
+          )}
+        </div>
+
+        <p className="mt-6 text-[0.65rem] leading-5 text-slate-400">
+          ہر عمل بیک اینڈ پر اجازت سے چیک ہوتا ہے۔ صرف بٹن چھپانا حفاظت نہیں ہے۔
+        </p>
       </div>
     </AdminShell>
   );

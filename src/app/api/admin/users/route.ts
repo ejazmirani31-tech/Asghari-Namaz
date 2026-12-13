@@ -1,22 +1,35 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, requireSuperAdmin } from "@/lib/auth";
+import { hashPassword, requirePermission } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 
 const MIN_PASSWORD = 8;
 
 export async function GET() {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const actor = await requirePermission("manageUsers");
+  if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const users = await prisma.user.findMany({
-    select: { id: true, email: true, name: true, role: true, createdAt: true },
-    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      permissions: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: "desc" },
   });
   return NextResponse.json(users);
 }
 
-// A new account always gets the USER role. The admin cannot create another
+// A new account always gets the USER role. An admin cannot create another
 // Super Admin by sending a role in the request.
 export async function POST(req: Request) {
-  if (!(await requireSuperAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const actor = await requirePermission("manageUsers");
+  if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const body = await req.json();
   const email = String(body.email || "").trim().toLowerCase();
   const name = String(body.name || "").trim();
@@ -31,8 +44,24 @@ export async function POST(req: Request) {
   if (exists) return NextResponse.json({ error: "email exists" }, { status: 409 });
 
   const user = await prisma.user.create({
-    data: { email, name: name || null, passwordHash: await hashPassword(password), role: "USER" },
-    select: { id: true, email: true, name: true, role: true, createdAt: true },
+    data: {
+      email,
+      name: name || null,
+      passwordHash: await hashPassword(password),
+      role: "USER",
+      status: "ACTIVE",
+      permissions: "{}",
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      permissions: true,
+      createdAt: true,
+    },
   });
+  await audit(actor, "user_created", { targetId: user.id, targetEmail: user.email });
   return NextResponse.json(user);
 }
