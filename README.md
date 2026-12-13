@@ -149,3 +149,26 @@ The migration does not delete content.
   temporary SQLite copy can lose new uploads when the instance restarts.
 - `JWT_SECRET` must be a long random string in production. Without it, a
   server-local key is generated, but sessions then depend on that one server.
+
+## Hosted login (Vercel)
+
+The hosted demo runs on a copy of `prisma/seed.db`, so the stored password
+hash can be older than the password you expect. Add these variables in
+**Vercel → Project → Settings → Environment Variables**, then redeploy:
+
+```dotenv
+SUPER_ADMIN_EMAIL="ejazmirani31@gmail.com"
+SUPER_ADMIN_PASSWORD="the-owner-password"
+JWT_SECRET="a-long-random-string"
+NEXT_PUBLIC_APP_URL="https://your-site.vercel.app"
+```
+
+`SUPER_ADMIN_PASSWORD` is the password for the Super Admin login. When the
+stored hash does not match it, a successful login with that value replaces the
+stored hash and writes `super_admin_password_synced` to the audit log. This
+works only for the Super Admin email, never for other accounts.
+
+If `SUPER_ADMIN_PASSWORD` is not set on the host, the Super Admin password is
+the hash that was provisioned into `prisma/seed.db`, which is the local
+`ADMIN_PASSWORD` value in `.env.local`. Set the host variable to remove that
+dependency.

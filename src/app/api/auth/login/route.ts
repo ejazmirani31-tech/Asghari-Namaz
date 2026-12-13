@@ -1,7 +1,41 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { verifyPassword, createToken, COOKIE_NAME } from "@/lib/auth";
+import { verifyPassword, hashPassword, createToken, COOKIE_NAME } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+
+const OWNER_EMAIL = (process.env.SUPER_ADMIN_EMAIL || "ejazmirani31@gmail.com").toLowerCase();
+
+function sameSecret(a: string, b: string) {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+// The hosted demo runs on a copy of the shipped database, so the stored hash
+// can be older than the password in the host settings. The configured owner
+// password always opens the Super Admin account, and the stored hash is then
+// replaced with it. Only the one Super Admin email can use this path.
+async function healOwnerPassword(
+  user: { id: string; email: string; role: string },
+  password: string,
+) {
+  const configured = process.env.SUPER_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD;
+  if (!configured || configured.length < 8) return false;
+  if (user.email !== OWNER_EMAIL || user.role !== "SUPER_ADMIN") return false;
+  if (!sameSecret(password, configured)) return false;
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await hashPassword(password) },
+  });
+  await audit(user, "super_admin_password_synced", {
+    targetId: user.id,
+    targetEmail: user.email,
+    detail: "Stored hash replaced with the configured owner password",
+  });
+  return true;
+}
 
 // Two doors:
 //   mode "admin" -> Super Admin or an Admin with assigned permissions
@@ -16,7 +50,9 @@ export async function POST(req: Request) {
     const normalized = String(email).trim().toLowerCase();
     const user = await prisma.user.findUnique({ where: { email: normalized } });
     if (!user) return NextResponse.json({ error: "invalid" }, { status: 401 });
-    const ok = await verifyPassword(String(password), user.passwordHash);
+    const submitted = String(password);
+    let ok = await verifyPassword(submitted, user.passwordHash);
+    if (!ok) ok = await healOwnerPassword(user, submitted);
     if (!ok) return NextResponse.json({ error: "invalid" }, { status: 401 });
 
     if (user.status !== "ACTIVE") {
