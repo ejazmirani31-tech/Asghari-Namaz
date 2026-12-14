@@ -70,6 +70,8 @@ function LoginForm() {
     else if (code === "deactivated") setError("یہ اکاؤنٹ غیر فعال ہے۔ ایڈمن سے دوبارہ فعال کرنے کو کہیں۔");
     else if (code === "not admin") setError("یہ اکاؤنٹ ایڈمن پینل کے لیے مجاز نہیں۔");
     else if (code === "not user") setError("یہ ایڈمن اکاؤنٹ ہے۔ ایڈمن لاگ ان استعمال کریں۔");
+    else if (code === "server") setError("سرور میں مسئلہ ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔");
+    else if (code === "missing") setError("ای میل اور پاس ورڈ دونوں لکھیں۔");
     else if (door === "admin") setError("ایڈمن ای میل یا پاس ورڈ غلط ہے۔");
     else setError("ای میل یا پاس ورڈ غلط ہے۔");
   };

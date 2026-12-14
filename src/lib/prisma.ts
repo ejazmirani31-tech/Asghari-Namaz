@@ -6,7 +6,7 @@ import { join } from "node:path";
 // The serverless file system is read-only, so a bundled SQLite file cannot be
 // opened in place. On Vercel we copy the data file to the writable temp folder
 // and run SQLite from there.
-function databaseUrl() {
+export function databaseUrl() {
   const url = process.env.DATABASE_URL ?? "file:./dev.db";
   if (!process.env.VERCEL || !url.startsWith("file:")) return url;
 
