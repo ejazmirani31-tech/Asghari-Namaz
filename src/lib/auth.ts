@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,9 +33,31 @@ type TokenUser = Pick<SessionUser, "id" | "email" | "role" | "name"> & { session
 
 let cachedKey: Uint8Array | null = null;
 
-// A random key kept on the server. A public default string could be used to
-// forge an admin cookie, so a live site without JWT_SECRET gets a key that
-// nobody outside the server can read.
+export type SessionKeySource = "JWT_SECRET" | "owner-password" | "dev" | "temp-file";
+
+// The live host runs more than one server instance, and each one has its own
+// temp folder. A random key in that folder cannot check a cookie signed by
+// another instance, so the login looks successful and the admin page then sends
+// the owner back to the login page. When JWT_SECRET is not set, derive one
+// fixed key from the owner password the host already holds.
+function hostDerivedSecret() {
+  const seed = [process.env.SUPER_ADMIN_PASSWORD, process.env.ADMIN_PASSWORD].find(
+    (value) => Boolean(value) && String(value).length >= 8,
+  );
+  if (!seed) return null;
+  return createHash("sha256").update(`asghari-session-key|${seed}`).digest("hex");
+}
+
+export function sessionKeySource(): SessionKeySource {
+  if (process.env.JWT_SECRET) return "JWT_SECRET";
+  if (process.env.NODE_ENV !== "production") return "dev";
+  if (hostDerivedSecret()) return "owner-password";
+  return "temp-file";
+}
+
+// Last resort: a random key kept on this server only. A public default string
+// could be used to forge an admin cookie, so nobody outside the server can read
+// this one. It only holds for one instance.
 function serverSecret() {
   try {
     if (existsSync(KEY_FILE)) {
@@ -62,7 +84,8 @@ export async function signingKey() {
     cachedKey = new TextEncoder().encode(DEV_SECRET);
     return cachedKey;
   }
-  cachedKey = new TextEncoder().encode(serverSecret());
+  // One fixed key for every instance, so a session survives the next request.
+  cachedKey = new TextEncoder().encode(hostDerivedSecret() ?? serverSecret());
   return cachedKey;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { BookOpen, Lock, ShieldCheck, UserPlus } from "lucide-react";
 
 type Door = "admin" | "user";
@@ -13,7 +13,6 @@ function safeNext(raw: string | null, fallback: string) {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   // New visitors land on the learning door, where Create New Account is
   // visible. Admin links add ?mode=admin to open the admin door directly.
@@ -43,22 +42,32 @@ function LoginForm() {
     setLoading(true);
 
     const registering = door === "user" && tab === "register";
-    const res = await fetch(registering ? "/api/auth/register" : "/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        registering ? { name, email, password } : { email, password, mode: door },
-      ),
-    });
-    const data = await res.json().catch(() => ({}));
+    let res: Response;
+    let data: Record<string, unknown> = {};
+    try {
+      res = await fetch(registering ? "/api/auth/register" : "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          registering ? { name, email, password } : { email, password, mode: door },
+        ),
+      });
+      data = await res.json().catch(() => ({}));
+    } catch {
+      // A dropped connection must never leave the button on "loading" forever.
+      setLoading(false);
+      setError("سرور سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔");
+      return;
+    }
     setLoading(false);
 
     if (res.ok) {
       const fallback = door === "admin" ? "/admin" : "/";
       const next = safeNext(params.get("next"), fallback);
-      if (door === "admin" && !next.startsWith("/admin")) router.push("/admin");
-      else router.push(next);
-      router.refresh();
+      const target = door === "admin" && !next.startsWith("/admin") ? "/admin" : next;
+      // A full page load makes the server read the new cookie. The client
+      // router can keep the old signed-out result for /admin.
+      window.location.replace(target);
       return;
     }
 

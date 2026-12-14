@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import type { PermissionKey } from "@/lib/roles";
@@ -14,22 +13,26 @@ type Me = { email: string; name: string | null; role: string; permissions: Permi
 type Stats = { totalUsers: number; activeUsers: number; deactivatedUsers: number; totalAdmins: number };
 
 export default function AdminHome() {
-  const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth/me")
+    const toLogin = () => window.location.replace("/login?mode=admin");
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        if (!d.user || d.user.role === "USER") router.push("/login?mode=admin");
-        else setMe(d.user);
+        if (!d.user || d.user.role === "USER") {
+          toLogin();
+          return;
+        }
+        setMe(d.user);
       })
-      .catch(() => {});
-  }, [router]);
+      // A failed check must end the loading screen, not hang on it.
+      .catch(toLogin);
+  }, []);
 
   useEffect(() => {
-    fetch("/api/admin/stats")
+    fetch("/api/admin/stats", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then(setStats)
       .catch(() => setStats(null));
@@ -89,7 +92,7 @@ export default function AdminHome() {
               <div className={`flex h-9 w-9 items-center justify-center rounded-xl border ${card.tone}`}>
                 <card.icon size={18} strokeWidth={1.8} />
               </div>
-              <p className="mt-3 text-2xl font-bold leading-8 text-slate-900">{card.value ?? "…"}</p>
+              <p className="mt-3 text-2xl font-bold leading-8 text-slate-900">{card.value ?? "—"}</p>
               <p className="text-xs text-slate-500">{card.label}</p>
             </div>
           ))}

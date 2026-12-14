@@ -67,17 +67,19 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [me, setMe] = useState<Me | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth/me")
+    const toLogin = () => window.location.replace("/login?mode=admin");
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         const user = d.user as Me | null;
         if (!user || user.role === "USER") {
-          window.location.href = "/login?mode=admin";
+          toLogin();
           return;
         }
         setMe(user);
       })
-      .catch(() => {});
+      // A failed check must not leave the panel half loaded.
+      .catch(toLogin);
   }, []);
 
   const logout = async () => {
