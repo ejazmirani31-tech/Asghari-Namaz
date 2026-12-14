@@ -34,14 +34,19 @@ export async function middleware(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?mode=${mode}&next=${encodeURIComponent(next + (search || ""))}`;
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    // A cached redirect would keep sending a signed-in admin to the login page.
+    res.headers.set("cache-control", "no-store");
+    return res;
   };
 
   if (!hasSessionCookie(req)) {
     return toLogin(isAdminPage ? "admin" : "user", isAdminPage ? "/admin" : pathname);
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next();
+  if (isAdminPage) res.headers.set("cache-control", "no-store");
+  return res;
 }
 
 export const config = {

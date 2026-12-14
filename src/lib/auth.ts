@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,7 +33,12 @@ type TokenUser = Pick<SessionUser, "id" | "email" | "role" | "name"> & { session
 
 let cachedKey: Uint8Array | null = null;
 
-export type SessionKeySource = "JWT_SECRET" | "owner-password" | "dev" | "temp-file";
+export type SessionKeySource =
+  | "JWT_SECRET"
+  | "owner-password"
+  | "database"
+  | "dev"
+  | "temp-file";
 
 // The live host runs more than one server instance, and each one has its own
 // temp folder. A random key in that folder cannot check a cookie signed by
@@ -48,10 +53,29 @@ function hostDerivedSecret() {
   return createHash("sha256").update(`asghari-session-key|${seed}`).digest("hex");
 }
 
-export function sessionKeySource(): SessionKeySource {
+// Every instance starts from the same bundled data file, so the owner's stored
+// password hash is the same on every instance and is not public. It makes one
+// fixed session key even when the host has no password or JWT_SECRET setting.
+// When the owner changes the password, old sessions end. That is correct.
+async function databaseDerivedSecret() {
+  try {
+    const owner = await prisma.user.findFirst({
+      where: { role: "SUPER_ADMIN" },
+      orderBy: { createdAt: "asc" },
+      select: { passwordHash: true },
+    });
+    if (!owner?.passwordHash) return null;
+    return createHmac("sha256", owner.passwordHash).update("asghari-session-key").digest("hex");
+  } catch {
+    return null;
+  }
+}
+
+export async function sessionKeySource(): Promise<SessionKeySource> {
   if (process.env.JWT_SECRET) return "JWT_SECRET";
   if (process.env.NODE_ENV !== "production") return "dev";
   if (hostDerivedSecret()) return "owner-password";
+  if (await databaseDerivedSecret()) return "database";
   return "temp-file";
 }
 
@@ -85,7 +109,8 @@ export async function signingKey() {
     return cachedKey;
   }
   // One fixed key for every instance, so a session survives the next request.
-  cachedKey = new TextEncoder().encode(hostDerivedSecret() ?? serverSecret());
+  const stable = hostDerivedSecret() ?? (await databaseDerivedSecret());
+  cachedKey = new TextEncoder().encode(stable ?? serverSecret());
   return cachedKey;
 }
 

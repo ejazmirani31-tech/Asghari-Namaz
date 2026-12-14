@@ -19,6 +19,7 @@ function fileName(url: string) {
 
 export async function GET() {
   const configured = configuredOwnerPassword();
+  const keySource = await sessionKeySource();
   const report: Record<string, unknown> = {
     build: BUILD,
     ownerEmail: OWNER_EMAIL,
@@ -29,7 +30,7 @@ export async function GET() {
       // "owner-password" means one fixed session key for every server
       // instance. "temp-file" means a random key per instance: login would
       // not hold. Set JWT_SECRET on the host to fix that.
-      sessionKeySource: sessionKeySource(),
+      sessionKeySource: keySource,
       databaseUrlSet: Boolean(process.env.DATABASE_URL),
       runningOnVercel: Boolean(process.env.VERCEL),
       nodeEnv: process.env.NODE_ENV ?? null,
