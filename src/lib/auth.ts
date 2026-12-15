@@ -31,7 +31,13 @@ export type SessionUser = {
 
 type TokenUser = Pick<SessionUser, "id" | "email" | "role" | "name"> & { sessionVersion: number };
 
-let cachedKey: Uint8Array | null = null;
+// Only a key that cannot change is cached. A key derived from the owner
+// password hash is rebuilt on every call: when the password changes, the hash
+// changes, and one warm server instance must not keep signing with the old key
+// while the other instances use the new one. That mismatch sent signed-in
+// admins back to the login page.
+let configuredKey: Uint8Array | null = null;
+let devKey: Uint8Array | null = null;
 
 export type SessionKeySource =
   | "JWT_SECRET"
@@ -98,20 +104,19 @@ function serverSecret() {
 }
 
 export async function signingKey() {
-  if (cachedKey) return cachedKey;
   const configured = process.env.JWT_SECRET;
   if (configured) {
-    cachedKey = new TextEncoder().encode(configured);
-    return cachedKey;
+    configuredKey ??= new TextEncoder().encode(configured);
+    return configuredKey;
   }
   if (process.env.NODE_ENV !== "production") {
-    cachedKey = new TextEncoder().encode(DEV_SECRET);
-    return cachedKey;
+    devKey ??= new TextEncoder().encode(DEV_SECRET);
+    return devKey;
   }
   // One fixed key for every instance, so a session survives the next request.
+  // This value may change with the password, so it is never cached.
   const stable = hostDerivedSecret() ?? (await databaseDerivedSecret());
-  cachedKey = new TextEncoder().encode(stable ?? serverSecret());
-  return cachedKey;
+  return new TextEncoder().encode(stable ?? serverSecret());
 }
 
 export async function hashPassword(password: string) {

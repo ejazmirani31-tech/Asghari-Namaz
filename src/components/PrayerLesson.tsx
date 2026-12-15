@@ -429,7 +429,9 @@ export default function PrayerLesson({
   }
 
   const statusText =
-    status === "playing" ? "مدرس بول رہے ہیں…" :
+    // With the sound off nothing is spoken, so do not say that the teacher is
+    // speaking. The lesson still moves on by itself.
+    status === "playing" ? (muted ? "آواز بند · خود بخود چل رہا ہے" : "مدرس بول رہے ہیں…") :
     status === "paused" ? "روکا گیا" :
     status === "gap" ? "اگلا عمل…" :
     status === "waiting" ? "آپ کی باری" :

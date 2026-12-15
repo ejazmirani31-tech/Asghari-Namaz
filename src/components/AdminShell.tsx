@@ -98,6 +98,15 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return hasPermission(me.role, me.permissions, item.permission);
   };
 
+  // The API already refuses a module without its permission. The page must not
+  // pretend the module is open: an Admin with only "manageUsers" who types
+  // /admin/salah sees this notice instead of a broken content screen.
+  const routeRule = groups
+    .flatMap((g) => g.items)
+    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const blocked = Boolean(me && me.role !== "SUPER_ADMIN" && routeRule && !canSee(routeRule));
+
   return (
     <div className="admin-shell">
       <aside className="admin-side">
@@ -148,7 +157,27 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </div>
       </aside>
 
-      <main className="admin-main">{children}</main>
+      <main className="admin-main">
+        {blocked ? (
+          <div className="admin-light mx-1 rounded-3xl bg-[#f6f7fb] p-8 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+              <Lock size={20} strokeWidth={1.8} />
+            </span>
+            <h1 className="mt-3 text-lg font-bold text-slate-900">اس ماڈیول کی اجازت نہیں</h1>
+            <p className="mx-auto mt-1 max-w-sm text-xs leading-6 text-slate-500">
+              آپ کے اکاؤنٹ کو یہ صفحہ دیکھنے کی اجازت نہیں ہے۔ سپر ایڈمن سے اجازت لیں۔
+            </p>
+            <Link
+              href="/admin"
+              className="mt-4 inline-flex rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white"
+            >
+              ڈیش بورڈ پر واپس جائیں
+            </Link>
+          </div>
+        ) : (
+          children
+        )}
+      </main>
     </div>
   );
 }
