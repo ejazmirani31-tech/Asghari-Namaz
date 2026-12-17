@@ -109,14 +109,42 @@ APK contains `offline/seed.db`, `sql-wasm-browser.wasm`, 16 font files, 24
 prayer MP3 files and the placed images; no `.env`, `.jks` or password file is
 inside the APK.
 
-Not tested on a real phone or emulator (none was available): installation,
-first start time, sound output, Android back button, rotation lock and touch
-feel. Check these on a device before publishing.
+Android emulator check (2026-12-17, Android 14 / API 34, x86_64, airplane mode
+ON with Wi-Fi and mobile data off):
+
+- Debug APK installed and started. The first build crashed on launch because
+the Home page asked for GPS before Capacitor's Android permission launcher was
+ready. The native shell now answers that request as denied (no location
+permission is requested) and the Home page uses its default city coordinates.
+- After the fix, 21 on-device checks passed in the real WebView: RTL home,
+fonts, signed-out start, login guard, Super Admin form login, admin stats, all
+20 admin pages, all 15 prayer/fiqh sets (1,039 steps with photos), Wudu images,
+Jumuah steps and 2 khutbas, lesson photo display, MP3 fetch and decode (duration
+read from the audio file), lesson start and advance, duas/azkar/tasbeeh counts,
+and Super Admin user create/promote and settings save.
+- A full force-stop and restart kept the Super Admin session and the saved
+SQLite changes (2 checks passed).
+- Limited Admin check on device: opened users (200), blocked from steps,
+settings and audit (401), blocked from changing roles (403), Super Admin row
+protected (403); owner session restored (4 checks passed).
+- Android back button: back on an inner page returns to Home and stays in the
+app; back on Home moves the app to the background and keeps its process alive.
+- Real touch input on the Namazein tile opened `/learn/salah`.
+- No crash or fatal WebView log lines after the fix.
+- The signed release APK was also installed and started on the same emulator
+with no crash.
+
+Not tested on a physical phone: audible sound output (the emulator ran with
+audio disabled, so playback was checked by file fetch, decode and duration
+only), first-start time on a low-end phone, and touch feel. Check these on a
+physical device before publishing.
 
 ## Offline limits (documented, not hidden)
 
 - **Prayer times on the Home screen** use `api.aladhan.com` and need internet.
-  Without internet the card shows "اوقات دستیاب نہیں". Nothing else needs it.
+  The Android app does not ask for location permission; it uses the default
+  city coordinates (Karachi). Without internet the card shows "اوقات دستیاب
+  نہیں". Nothing else needs it.
 - **Admin changes in the APK are local to the device.** They are saved in the
   app's SQLite database on the same phone and do not sync to the website or to
   another phone. Online administration still happens on the server site.
@@ -145,5 +173,8 @@ feel. Check these on a device before publishing.
   times). No storage, location or microphone permissions.
 - Back button (`src/main.tsx`): goes back inside the app; on the Home screen it
   sends the app to the background instead of closing it.
+- Location (`src/main.tsx`): in the native app the browser location request is
+  answered as denied before the page loads. This prevents an Android WebView
+  crash in Capacitor when the Home page asks for GPS too early.
 - Icons and splash screens are generated from the existing logo by
   `scripts/generate-android-assets.mjs`.

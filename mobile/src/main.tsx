@@ -30,6 +30,37 @@ async function setupBackButton() {
   }
 }
 
+// The Home page asks for GPS to look up prayer times. In the Android WebView
+// this request arrives before Capacitor's permission launcher is registered and
+// crashes the app. The app does not ask for location permission, so answer the
+// request as denied; the Home page then uses its default city coordinates.
+async function disableNativeGeolocation() {
+  try {
+    const { Capacitor } = await import("@capacitor/core");
+    if (!Capacitor.isNativePlatform()) return;
+    const denied = (
+      _success?: PositionCallback | null,
+      failure?: PositionErrorCallback | null,
+    ) => {
+      setTimeout(() => {
+        failure?.({
+          code: 1,
+          message: "Location is not available in this app",
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError);
+      }, 0);
+    };
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition: denied, watchPosition: denied, clearWatch: () => {} },
+    });
+  } catch {
+    // Browser preview keeps the normal browser geolocation.
+  }
+}
+
 async function boot() {
   installFetchShim();
   const root = createRoot(document.getElementById("root")!);
@@ -45,6 +76,7 @@ async function boot() {
     );
     return;
   }
+  await disableNativeGeolocation();
   await setupBackButton();
   root.render(
     <React.StrictMode>
