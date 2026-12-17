@@ -1,0 +1,14 @@
+node_modules/
+dist/
+# Copied from the web app at build time by scripts/prepare-assets.mjs
+public/audio/
+public/images/
+public/uploads/
+public/offline/
+public/sql-wasm.wasm
+public/icon.svg
+# Tooling output
+release/
+*.apk
+*.aab
+*.log

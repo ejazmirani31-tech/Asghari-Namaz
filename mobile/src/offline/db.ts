@@ -1,0 +1,290 @@
+// Offline SQLite database (sql.js / SQLite WASM). The bundled seed.db is copied
+// into memory, and every change is saved back to IndexedDB, so data survives
+// an application restart and works without any network.
+import initSqlJs from "sql.js";
+import { idbGet, idbSet } from "./idb";
+import { parsePermissions, type PermissionKey } from "@/lib/roles";
+
+let db: any = null;
+
+export const COLS: Record<string, string[]> = {
+  User: [
+    "id", "email", "passwordHash", "name", "role", "status", "permissions",
+    "sessionVersion", "createdAt", "updatedAt",
+  ],
+  Prayer: [
+    "id", "key", "order", "nameUr", "nameEn", "nameSk", "rakats", "categoryUr",
+    "categoryEn", "introUr", "introEn", "introSk", "createdAt", "updatedAt",
+  ],
+  Step: [
+    "id", "section", "prayerKey", "fiqh", "order", "titleUr", "titleEn", "titleSk",
+    "textUr", "textEn", "textSk", "arabic", "tag", "repetitions", "imageUrl",
+    "poseKey", "blockKey", "audioUrl", "audioUrlSk", "audioUrlAr", "mediaId",
+    "published", "createdAt", "updatedAt",
+  ],
+  Unit: [
+    "id", "prayerKey", "fiqh", "kind", "count", "note", "order", "createdAt", "updatedAt",
+  ],
+  Media: ["id", "url", "kind", "poseKey", "fiqh", "altUr", "createdAt"],
+  Dua: [
+    "id", "order", "titleUr", "titleEn", "titleSk", "arabic", "translit", "bodyUr",
+    "bodyEn", "bodySk", "audioUrl", "audioUrlAr", "category", "createdAt", "updatedAt",
+  ],
+  Azkar: [
+    "id", "order", "titleUr", "titleEn", "titleSk", "arabic", "bodyUr", "bodyEn",
+    "bodySk", "count", "audioUrl", "audioUrlAr", "category", "createdAt", "updatedAt",
+  ],
+  Tasbeeh: [
+    "id", "order", "nameUr", "nameEn", "nameSk", "arabic", "target", "audioUrl",
+    "audioUrlAr", "createdAt", "updatedAt",
+  ],
+  Khutba: [
+    "id", "slug", "order", "titleUr", "titleEn", "titleSk", "textUr", "textEn",
+    "textSk", "arabic", "sourceRef", "audioUrl", "audioUrlUr", "audioUrlSk",
+    "imageUrl", "published", "createdAt", "updatedAt",
+  ],
+  Setting: ["key", "value"],
+  StoredFile: ["id", "name", "mime", "kind", "size", "data", "createdAt"],
+  AuditLog: [
+    "id", "actorId", "actorEmail", "action", "targetId", "targetEmail", "detail", "createdAt",
+  ],
+  PasswordReset: ["id", "userId", "tokenHash", "expiresAt", "usedAt", "createdAt"],
+};
+
+export async function initDb(): Promise<void> {
+  if (db) return;
+  const SQL = await initSqlJs({ locateFile: (file: string) => `/${file}` });
+  const saved = await idbGet<ArrayBuffer>("kv", "db-main");
+  if (saved) {
+    db = new SQL.Database(new Uint8Array(saved));
+    return;
+  }
+  const response = await fetch("/offline/seed.db", { cache: "no-store" });
+  if (!response.ok) throw new Error("offline database missing");
+  db = new SQL.Database(new Uint8Array(await response.arrayBuffer()));
+  await persist();
+}
+
+export function all<T = any>(sql: string, params: any[] = []): T[] {
+  const statement = db.prepare(sql);
+  try {
+    statement.bind(params);
+    const rows: T[] = [];
+    while (statement.step()) rows.push(statement.getAsObject() as T);
+    return rows;
+  } finally {
+    statement.free();
+  }
+}
+
+export function one<T = any>(sql: string, params: any[] = []): T | null {
+  const rows = all<T>(sql, params);
+  return rows.length ? rows[0] : null;
+}
+
+export function run(sql: string, params: any[] = []): void {
+  db.run(sql, params);
+}
+
+export async function persist(): Promise<void> {
+  if (!db) return;
+  const data: Uint8Array = db.export();
+  await idbSet(
+    "kv",
+    "db-main",
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+  );
+}
+
+let counter = 0;
+export function newId(): string {
+  counter = (counter + 1) % 1296;
+  return (
+    "c" +
+    Date.now().toString(36) +
+    counter.toString(36).padStart(2, "0") +
+    Math.random().toString(36).slice(2, 10)
+  );
+}
+
+const BOOL_COLS = new Set(["published"]);
+const DATE_COLS = new Set(["createdAt", "updatedAt", "expiresAt", "usedAt"]);
+
+function dbValue(column: string, value: any) {
+  if (BOOL_COLS.has(column)) return value ? 1 : 0;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "boolean") return value ? 1 : 0;
+  if (value instanceof Uint8Array) return value;
+  if (value && typeof value === "object") return JSON.stringify(value);
+  return value;
+}
+
+export function normalizeRow(table: string, row: any): any {
+  if (!row) return row;
+  const columns = COLS[table] ?? [];
+  const out: any = { ...row };
+  for (const column of columns) {
+    if (BOOL_COLS.has(column)) out[column] = Boolean(row[column]);
+    if (DATE_COLS.has(column) && row[column] != null) {
+      const value = row[column];
+      if (typeof value === "number") out[column] = new Date(value).toISOString();
+      else if (typeof value === "string" && /^\d{4}-\d{2}-\d{2} /.test(value)) {
+        out[column] = new Date(value.replace(" ", "T") + "Z").toISOString();
+      }
+    }
+  }
+  return out;
+}
+
+export function insertRow(table: string, data: Record<string, any>): string {
+  const columns = COLS[table];
+  const row: Record<string, any> = {};
+  for (const key of Object.keys(data)) {
+    if (!columns.includes(key) || data[key] === undefined) continue;
+    row[key] = data[key];
+  }
+  if (columns.includes("id") && !row.id) row.id = newId();
+  if (columns.includes("createdAt") && row.createdAt === undefined) row.createdAt = Date.now();
+  if (columns.includes("updatedAt") && row.updatedAt === undefined) row.updatedAt = Date.now();
+  const keys = Object.keys(row);
+  run(
+    `INSERT INTO "${table}" (${keys.map((k) => `"${k}"`).join(",")}) VALUES (${keys
+      .map(() => "?")
+      .join(",")})`,
+    keys.map((k) => dbValue(k, row[k])),
+  );
+  return row.id;
+}
+
+export function updateRow(table: string, id: string, data: Record<string, any>, idColumn = "id"): void {
+  const columns = COLS[table];
+  const sets: string[] = [];
+  const params: any[] = [];
+  for (const key of Object.keys(data)) {
+    if (!columns.includes(key) || key === idColumn || key === "createdAt") continue;
+    if (data[key] === undefined) continue;
+    sets.push(`"${key}"=?`);
+    params.push(dbValue(key, data[key]));
+  }
+  if (columns.includes("updatedAt")) {
+    sets.push(`"updatedAt"=?`);
+    params.push(Date.now());
+  }
+  if (!sets.length) return;
+  run(`UPDATE "${table}" SET ${sets.join(",")} WHERE "${idColumn}"=?`, [...params, id]);
+}
+
+export function deleteRow(table: string, id: string): void {
+  run(`DELETE FROM "${table}" WHERE id=?`, [id]);
+}
+
+// ---- Sessions -------------------------------------------------------------
+
+const SESSION_KEY = "asghari_native_session_v1";
+
+export type SessionUser = {
+  id: string;
+  email: string;
+  role: string;
+  name: string | null;
+  status: string;
+  permissions: PermissionKey[];
+  sessionVersion: number;
+};
+
+function findUserById(id: string): any | null {
+  return one<any>(
+    'SELECT id, email, name, role, status, permissions, sessionVersion, passwordHash FROM "User" WHERE id=?',
+    [id],
+  );
+}
+
+export function readSession(): SessionUser | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { userId?: string; version?: number; role?: string };
+    if (!saved.userId) return null;
+    const user = findUserById(saved.userId);
+    if (!user) return null;
+    if (user.status !== "ACTIVE") return null;
+    if (user.sessionVersion !== saved.version) return null;
+    if (user.role !== saved.role) return null;
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name ?? null,
+      status: user.status,
+      permissions: parsePermissions(user.permissions),
+      sessionVersion: user.sessionVersion,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeSession(user: { id: string; role: string; sessionVersion: number }) {
+  localStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({ userId: user.id, version: user.sessionVersion, role: user.role }),
+  );
+}
+
+export function clearSession() {
+  localStorage.removeItem(SESSION_KEY);
+}
+
+export function requireUser(): SessionUser | null {
+  return readSession();
+}
+
+export function requireAdmin(): SessionUser | null {
+  const session = readSession();
+  if (!session) return null;
+  if (session.role !== "SUPER_ADMIN" && session.role !== "ADMIN") return null;
+  return session;
+}
+
+export function requireSuperAdmin(): SessionUser | null {
+  const session = readSession();
+  if (!session || session.role !== "SUPER_ADMIN") return null;
+  return session;
+}
+
+export function requirePermission(permission: PermissionKey): SessionUser | null {
+  const session = readSession();
+  if (!session) return null;
+  if (session.role === "SUPER_ADMIN") return session;
+  if (session.role !== "ADMIN") return null;
+  if (!session.permissions.includes(permission)) return null;
+  return session;
+}
+
+export function requireAnyPermission(permissions: PermissionKey[]): SessionUser | null {
+  const session = readSession();
+  if (!session) return null;
+  if (session.role === "SUPER_ADMIN") return session;
+  if (session.role !== "ADMIN") return null;
+  if (!permissions.some((p) => session.permissions.includes(p))) return null;
+  return session;
+}
+
+export function audit(
+  actor: { id?: string | null; email?: string | null } | null,
+  action: string,
+  options: { targetId?: string | null; targetEmail?: string | null; detail?: string } = {},
+) {
+  try {
+    insertRow("AuditLog", {
+      actorId: actor?.id ?? null,
+      actorEmail: actor?.email ?? "",
+      action,
+      targetId: options.targetId ?? null,
+      targetEmail: options.targetEmail ?? "",
+      detail: options.detail ?? "",
+    });
+  } catch {
+    // The audit table must never break the action itself.
+  }
+}

@@ -1,0 +1,33 @@
+@import "../../src/app/globals.css";
+@import "./fonts.css";
+@source "../../src";
+
+/* Android app shell adjustments. The web design stays the same; only the
+   device safe areas and native scrolling are handled here. */
+html,
+body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  text-size-adjust: 100%;
+}
+
+html {
+  background: var(--bg, #0f1535);
+}
+
+body {
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+}
+
+.glass {
+  padding-top: env(safe-area-inset-top);
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+img {
+  -webkit-user-drag: none;
+}
