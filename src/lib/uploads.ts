@@ -111,8 +111,11 @@ export async function saveImage(file: File, poseKey: string): Promise<SavedFile 
   if (file.size > MAX_IMAGE_BYTES) return { error: "file is too large", status: 400 };
   let webp: Buffer;
   try {
+    // Keep the whole picture and its aspect ratio. Fit is the default display
+    // mode, so the upload must never cut off any part of the picture.
     webp = await sharp(Buffer.from(await file.arrayBuffer()))
-      .resize(1600, 1000, { fit: "cover", position: "center" })
+      .rotate()
+      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82 })
       .toBuffer();
   } catch {

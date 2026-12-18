@@ -15,10 +15,10 @@ export async function GET() {
       titleUr: true,
       published: true,
       poseKey: true,
-      media: { select: { id: true, url: true, altUr: true } },
+      media: { select: { id: true, url: true, altUr: true, displayMode: true, zoom: true, offsetX: true, offsetY: true } },
     },
   });
-  return NextResponse.json({ steps });
+  return NextResponse.json({ steps }, { headers: { "Cache-Control": "no-store" } });
 }
 
 // Attaches a picture row to one Wudu step. The step becomes visible only when

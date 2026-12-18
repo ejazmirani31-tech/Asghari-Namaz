@@ -370,7 +370,7 @@ const unpublish = await api(`/api/admin/steps/${firstStep.id}`, {
 check("published step without photo is refused", unpublish.status === 400, String(unpublish.status));
 
 const poses = await api("/api/admin/pose-image");
-check("pose-image returns 11 prayer poses", poses.ok && poses.data.poses?.length === 11, String(poses.data?.poses?.length));
+check("pose-image returns 16 prayer poses", poses.ok && poses.data.poses?.length === 16, String(poses.data?.poses?.length));
 const poseSet = await api("/api/admin/pose-image", {
   method: "POST",
   headers: { "Content-Type": "application/json" },

@@ -1,12 +1,24 @@
 "use client";
 import { useEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
+import ImageAdjustModal from "@/components/ImageAdjustModal";
 import { FIQH_OPTIONS } from "@/lib/mediaPoses";
-import { Upload, Trash2, Eye, RefreshCw, ImageOff, Save, X } from "lucide-react";
+import { imageDisplayStyle, normalizeImageDisplay, type ImageDisplayValues } from "@/lib/mediaDisplay";
+import { Upload, Trash2, Eye, RefreshCw, ImageOff, Save, X, SlidersHorizontal } from "lucide-react";
 
-type ImageInfo = { mediaId: string; url: string; altUr: string; count: number; version: number };
+type ImageInfo = {
+  mediaId: string;
+  url: string;
+  altUr: string;
+  count: number;
+  displayMode?: string;
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+};
 type PoseRow = { poseKey: string; label: string; byFiqh: Record<string, ImageInfo | null> };
-type Preview = { poseKey: string; mediaId: string; url: string; altUr: string };
+type Preview = { poseKey: string; mediaId: string; url: string; altUr: string; displayMode?: string; zoom?: number; offsetX?: number; offsetY?: number };
+type Editor = { pose: PoseRow; file?: File; url: string; mediaId?: string; initial?: Partial<ImageDisplayValues> | null };
 
 export default function AdminSalahImages() {
   const [fiqh, setFiqh] = useState("hanafi");
@@ -16,11 +28,11 @@ export default function AdminSalahImages() {
   const [msg, setMsg] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [altDraft, setAltDraft] = useState("");
-  // A chosen picture is shown first, so the admin can check it before saving.
-  const [pending, setPending] = useState<{ pose: PoseRow; file: File; url: string } | null>(null);
+  // A chosen picture opens the editor, so the admin can fit, crop and preview it before saving.
+  const [editor, setEditor] = useState<Editor | null>(null);
 
   const load = () =>
-    fetch("/api/admin/pose-image")
+    fetch("/api/admin/pose-image", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setPoses(Array.isArray(d.poses) ? d.poses : []));
 
@@ -37,18 +49,18 @@ export default function AdminSalahImages() {
   };
 
   const choose = (pose: PoseRow, file: File) => {
-    if (pending) URL.revokeObjectURL(pending.url);
     setMsg("");
-    setPending({ pose, file, url: URL.createObjectURL(file) });
+    setEditor({ pose, file, url: URL.createObjectURL(file), initial: null });
   };
 
-  const cancelPending = () => {
-    if (pending) URL.revokeObjectURL(pending.url);
-    setPending(null);
+  const closeEditor = () => {
+    if (editor?.file) URL.revokeObjectURL(editor.url);
+    setEditor(null);
   };
 
-  // Replace the current photo, or upload the first one for this action.
-  const replace = async (pose: PoseRow, file: File) => {
+  // Replace the current photo, or upload the first one for this action, and
+  // save the Fit/Crop settings in the same request.
+  const replace = async (pose: PoseRow, file: File, display: ImageDisplayValues) => {
     setBusy(pose.poseKey);
     setMsg("");
     const info = pose.byFiqh[fiqh];
@@ -56,6 +68,10 @@ export default function AdminSalahImages() {
     fd.append("file", file);
     fd.append("poseKey", pose.poseKey);
     fd.append("fiqh", fiqh);
+    fd.append("displayMode", display.displayMode);
+    fd.append("zoom", String(display.zoom));
+    fd.append("offsetX", String(display.offsetX));
+    fd.append("offsetY", String(display.offsetY));
 
     // With all three methods selected, always create a new picture row. The
     // API then gives each method its own row, so a later change of one method
@@ -80,12 +96,39 @@ export default function AdminSalahImages() {
     setMsg(`${pose.label} کی نئی تصویر محفوظ ہو گئی اور ایپ میں دکھ رہی ہے۔`);
   };
 
-  const confirmPending = async () => {
-    if (!pending) return;
-    const { pose, file } = pending;
-    URL.revokeObjectURL(pending.url);
-    setPending(null);
-    await replace(pose, file);
+  const saveDisplay = async (pose: PoseRow, mediaId: string, display: ImageDisplayValues) => {
+    setBusy(pose.poseKey);
+    setMsg("");
+    const fd = new FormData();
+    fd.append("displayMode", display.displayMode);
+    fd.append("zoom", String(display.zoom));
+    fd.append("offsetX", String(display.offsetX));
+    fd.append("offsetY", String(display.offsetY));
+    if (allFiqh) {
+      const ids = FIQH_OPTIONS.map((f) => pose.byFiqh[f.value]?.mediaId).filter(Boolean) as string[];
+      for (const id of ids.length ? ids : [mediaId]) {
+        await fetch(`/api/admin/media/${id}`, { method: "PUT", body: fd });
+      }
+    } else {
+      await fetch(`/api/admin/media/${mediaId}`, { method: "PUT", body: fd });
+    }
+    await load();
+    setBusy("");
+    setMsg(`${pose.label} کی تصویر کی ترتیب محفوظ ہو گئی۔`);
+  };
+
+  const saveEditor = async (values: ImageDisplayValues) => {
+    if (!editor) return;
+    const { pose, file, mediaId } = editor;
+    if (file) {
+      URL.revokeObjectURL(editor.url);
+      setEditor(null);
+      await replace(pose, file, values);
+      return;
+    }
+    if (!mediaId) return;
+    setEditor(null);
+    await saveDisplay(pose, mediaId, values);
   };
 
   const remove = async (pose: PoseRow) => {
@@ -153,10 +196,17 @@ export default function AdminSalahImages() {
           const info = pose.byFiqh[fiqh];
           return (
             <div key={pose.poseKey} className="card overflow-hidden p-0">
-              <div className="relative aspect-[16/10] bg-[color:var(--photo)]">
+              <div className="relative aspect-[16/10] bg-[color:var(--photo)] overflow-hidden">
                 {info ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={info.url} alt={info.altUr || pose.label} loading="lazy" className="h-full w-full object-cover" />
+                  <img
+                    key={info.url}
+                    src={info.url}
+                    alt={info.altUr || pose.label}
+                    loading="lazy"
+                    className="h-full w-full"
+                    style={imageDisplayStyle(info)}
+                  />
                 ) : (
                   <div className="flex h-full items-center justify-center text-[color:var(--muted)]">
                     <ImageOff size={24} strokeWidth={1.8} />
@@ -165,22 +215,41 @@ export default function AdminSalahImages() {
                 <span className="admin-badge absolute end-2 top-2" data-tone={info ? "green" : "danger"}>
                   {info ? `${info.count} مراحل` : "تصویر نہیں"}
                 </span>
+                {info && (
+                  <span className="admin-badge absolute start-2 top-2" data-tone={normalizeImageDisplay(info).displayMode === "crop" ? "gold" : "green"}>
+                    {normalizeImageDisplay(info).displayMode === "crop" ? "کراپ" : "فٹ"}
+                  </span>
+                )}
               </div>
               <div className="space-y-2 p-3">
                 <div className="truncate text-sm font-semibold">{pose.label}</div>
                 <div className="flex flex-wrap gap-1">
                   {info && (
-                    <button
-                      type="button"
-                      className="btn-outline px-2 text-xs"
-                      onClick={() => {
-                        setAltDraft(info.altUr || "");
-                        setPreview({ poseKey: pose.poseKey, mediaId: info.mediaId, url: info.url, altUr: info.altUr });
-                      }}
-                    >
-                      <Eye size={14} strokeWidth={1.8} />
-                      دیکھیں
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn-outline px-2 text-xs"
+                        onClick={() => {
+                          setAltDraft(info.altUr || "");
+                          setPreview({ poseKey: pose.poseKey, mediaId: info.mediaId, url: info.url, altUr: info.altUr, displayMode: info.displayMode, zoom: info.zoom, offsetX: info.offsetX, offsetY: info.offsetY });
+                        }}
+                      >
+                        <Eye size={14} strokeWidth={1.8} />
+                        دیکھیں
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-outline px-2 text-xs"
+                        data-adjust-existing={pose.poseKey}
+                        onClick={() => {
+                          setMsg("");
+                          setEditor({ pose, url: info.url, mediaId: info.mediaId, initial: normalizeImageDisplay(info) });
+                        }}
+                      >
+                        <SlidersHorizontal size={14} strokeWidth={1.8} />
+                        ایڈجسٹ
+                      </button>
+                    </>
                   )}
                   <label className="btn-gold cursor-pointer px-2 text-xs">
                     <Upload size={14} strokeWidth={1.8} />
@@ -215,31 +284,15 @@ export default function AdminSalahImages() {
         <div className="card p-8 text-center text-sm text-[color:var(--muted)]">تصاویر لوڈ ہو رہی ہیں…</div>
       )}
 
-      {pending && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="card w-full max-w-lg space-y-3 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="page-title text-lg">{pending.pose.label} - نئی تصویر</h3>
-              <button type="button" className="btn-ghost px-2" onClick={cancelPending} aria-label="بند کریں">
-                <X size={18} strokeWidth={1.8} />
-              </button>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={pending.url} alt={pending.pose.label} className="max-h-72 w-full rounded-2xl object-cover" />
-            <p className="text-xs text-[color:var(--muted)]">
-              محفوظ کرنے پر یہ تصویر {allFiqh ? "تینوں فقہ" : "اس فقہ"} کے تمام مراحل میں آ جائے گی۔
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn-outline" onClick={cancelPending}>
-                منسوخ
-              </button>
-              <button type="button" className="btn-gold" onClick={confirmPending} disabled={busy === pending.pose.poseKey}>
-                <Save size={16} strokeWidth={1.8} />
-                محفوظ کریں
-              </button>
-            </div>
-          </div>
-        </div>
+      {editor && (
+        <ImageAdjustModal
+          title={`${editor.pose.label} - تصویر ترتیب دیں`}
+          imageUrl={editor.url}
+          initial={editor.initial}
+          busy={busy === editor.pose.poseKey}
+          onCancel={closeEditor}
+          onSave={saveEditor}
+        />
       )}
 
       {preview && (
@@ -251,30 +304,35 @@ export default function AdminSalahImages() {
                 <X size={18} strokeWidth={1.8} />
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview.url} alt={preview.altUr || poseLabelSafe(preview.poseKey)} className="w-full rounded-2xl" />
+            <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[color:var(--photo)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={preview.url}
+                src={preview.url}
+                alt={preview.altUr || poseLabelSafe(preview.poseKey)}
+                className="h-full w-full"
+                style={imageDisplayStyle(preview)}
+              />
+            </div>
             <label className="field">
               <span>تصویر کی تفصیل (alt)</span>
               <input value={altDraft} onChange={(e) => setAltDraft(e.target.value)} />
             </label>
             <div className="flex flex-wrap justify-end gap-2">
-              <label className="btn-outline cursor-pointer">
-                <Upload size={16} strokeWidth={1.8} />
-                نئی تصویر
-                <input
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={(e) => {
-                    const pose = poses.find((p) => p.poseKey === preview.poseKey);
-                    if (pose && e.target.files?.[0]) {
-                      const file = e.target.files[0];
-                      setPreview(null);
-                      replace(pose, file);
-                    }
-                  }}
-                />
-              </label>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() => {
+                  const pose = poses.find((p) => p.poseKey === preview.poseKey);
+                  if (!pose) return;
+                  const current = preview;
+                  setPreview(null);
+                  setEditor({ pose, url: current.url, mediaId: current.mediaId, initial: normalizeImageDisplay(current) });
+                }}
+              >
+                <SlidersHorizontal size={16} strokeWidth={1.8} />
+                ایڈجسٹ کریں
+              </button>
               <button type="button" className="btn-gold" onClick={saveAlt}>
                 <Save size={16} strokeWidth={1.8} />
                 محفوظ کریں

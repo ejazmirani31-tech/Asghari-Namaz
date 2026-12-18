@@ -73,14 +73,18 @@ model Prayer {
 }
 
 model Media {
-  id        String   @id @default(cuid())
-  url       String
-  kind      String   @default("photo")
-  poseKey   String?
-  fiqh      String   @default("hanafi")
-  altUr     String   @default("")
-  createdAt DateTime @default(now())
-  steps     Step[]
+  id          String   @id @default(cuid())
+  url         String
+  kind        String   @default("photo")
+  poseKey     String?
+  fiqh        String   @default("hanafi")
+  altUr       String   @default("")
+  displayMode String   @default("fit")
+  zoom        Float    @default(1)
+  offsetX     Float    @default(0)
+  offsetY     Float    @default(0)
+  createdAt   DateTime @default(now())
+  steps       Step[]
 }
 
 model Step {

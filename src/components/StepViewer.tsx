@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLang, pick } from "@/contexts/LanguageContext";
 import { maleUtterance, warmUpVoices } from "@/lib/tts";
 import { recitationKey } from "@/lib/prayerSequence";
+import { imageDisplayStyle } from "@/lib/mediaDisplay";
 import {
   ChevronLeft, ChevronRight, RotateCcw, Play, Pause, Square, ListMusic, Bookmark, Repeat, List,
 } from "lucide-react";
@@ -349,9 +350,11 @@ export default function StepViewer({
         <div className="relative aspect-[16/10] w-full bg-photo">
           {step.media?.url ? (
             <img
+              key={step.media.url}
               src={step.media.url}
               alt={step.media.altUr || title}
-              className="h-full w-full object-cover"
+              className="h-full w-full"
+              style={imageDisplayStyle(step.media)}
               loading="lazy"
             />
           ) : (

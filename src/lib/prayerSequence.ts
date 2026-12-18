@@ -413,6 +413,12 @@ export function buildPrayerSteps(prayerKey: string, fiqh: FiqhKey = "hanafi"): B
   const out: BuiltStep[] = [];
   let order = 0;
 
+  const poseKeyFor = (blockKey: string, fallback: string) => {
+    if (blockKey === "niyyah" || blockKey === "unit") return `salah_${prayerKey}_niyyah`;
+    if (blockKey === "qunut" || blockKey === "qunutTashie") return "salah_qunut";
+    return fallback;
+  };
+
   const add = (block: RecitationBlock, kind: PrayerKind, rakat: number, tag?: string) => {
     order += 1;
     const arabic =
@@ -429,7 +435,7 @@ export function buildPrayerSteps(prayerKey: string, fiqh: FiqhKey = "hanafi"): B
       textSk: block.textSk,
       arabic,
       tag: tag ?? `${KIND_LABELS[kind] ?? kind} · رکعت ${rakat}`,
-      poseKey: block.poseKey,
+      poseKey: poseKeyFor(block.key, block.poseKey),
       blockKey: block.key,
       repetitions: block.repetitions,
       audioUrls: blockAudio(block.key),
@@ -457,7 +463,7 @@ export function buildPrayerSteps(prayerKey: string, fiqh: FiqhKey = "hanafi"): B
       textSk: saraikiUnitText(label, count),
       arabic: "",
       tag: label,
-      poseKey: "salah_niyyah",
+      poseKey: poseKeyFor("unit", "salah_niyyah"),
       blockKey: "unit",
       repetitions: 1,
       audioUrls: [],

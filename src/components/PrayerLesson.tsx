@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Step } from "@/components/StepViewer";
 import { recitationKey } from "@/lib/prayerSequence";
+import { imageDisplayStyle } from "@/lib/mediaDisplay";
 import { maleUtterance, warmUpVoices } from "@/lib/tts";
 import {
   CheckCircle2, ChevronLeft, ChevronRight, Mic, MicOff, Pause, Play, Repeat,
@@ -532,10 +533,11 @@ export default function PrayerLesson({
         <div className="relative h-[34dvh] w-full flex-none overflow-hidden bg-photo lg:h-auto lg:min-h-0 lg:flex-1">
           {step?.media?.url ? (
             <img
-              key={step.id}
+              key={`${step.id}-${step.media.url}`}
               src={step.media.url}
               alt={step.media.altUr || step.titleUr}
-              className="lesson-img h-full w-full object-contain"
+              className="lesson-img h-full w-full"
+              style={imageDisplayStyle(step.media)}
               draggable={false}
             />
           ) : (

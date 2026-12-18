@@ -41,6 +41,7 @@ import { pickKhutbaFields } from "@/lib/khutbaFields";
 import { POSES } from "@/lib/mediaPoses";
 import { FIQH_KEYS, type FiqhKey } from "@/lib/prayerSequence";
 import { blockAudio } from "@/lib/prayerRecitations";
+import { normalizeImageDisplay } from "@/lib/mediaDisplay";
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -182,7 +183,8 @@ async function saveAudioFile(file: File) {
 }
 
 // Pictures are resized in the browser the same way the server does it, so the
-// stored image stays small and is always WebP (except GIF, kept as is).
+// stored image stays small and is always WebP (except GIF, kept as is). The
+// whole picture and its aspect ratio are kept, because Fit is the default.
 async function prepareImage(file: File): Promise<{ data: ArrayBuffer; mime: string; ext: string } | null> {
   const ext = extensionOf(file.name);
   if (!IMAGE_EXT.includes(ext)) return null;
@@ -195,15 +197,15 @@ async function prepareImage(file: File): Promise<{ data: ArrayBuffer; mime: stri
   if (ext === ".gif") return original();
   try {
     const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / bitmap.width, 1600 / bitmap.height);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement("canvas");
-    canvas.width = 1600;
-    canvas.height = 1000;
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return original();
-    const scale = Math.max(1600 / bitmap.width, 1000 / bitmap.height);
-    const dw = bitmap.width * scale;
-    const dh = bitmap.height * scale;
-    ctx.drawImage(bitmap, (1600 - dw) / 2, (1000 - dh) / 2, dw, dh);
+    ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close?.();
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
     if (!blob) return original();
@@ -211,6 +213,23 @@ async function prepareImage(file: File): Promise<{ data: ArrayBuffer; mime: stri
   } catch {
     return original();
   }
+}
+
+function mediaDisplayFromForm(form: FormData | null, fallback?: any) {
+  const base = normalizeImageDisplay(fallback);
+  if (!form) return base;
+  const hasAny =
+    form.has("displayMode") || form.has("zoom") || form.has("offsetX") || form.has("offsetY");
+  if (!hasAny) return base;
+  return normalizeImageDisplay(
+    {
+      displayMode: form.has("displayMode") ? form.get("displayMode") : base.displayMode,
+      zoom: form.has("zoom") ? form.get("zoom") : base.zoom,
+      offsetX: form.has("offsetX") ? form.get("offsetX") : base.offsetX,
+      offsetY: form.has("offsetY") ? form.get("offsetY") : base.offsetY,
+    },
+    base,
+  );
 }
 
 async function saveImageFile(file: File, poseKey: string) {
@@ -1256,7 +1275,12 @@ async function adminContent(method: string, pathname: string, params: URLSearchP
       const steps = all<any>('SELECT * FROM "Step" WHERE section=? ORDER BY "order" ASC', ["wudu"]);
       return json({
         steps: steps.map((s) => {
-          const media = s.mediaId ? one<any>('SELECT id, url, altUr FROM "Media" WHERE id=?', [s.mediaId]) : null;
+          const media = s.mediaId
+            ? one<any>(
+                'SELECT id, url, altUr, displayMode, zoom, offsetX, offsetY FROM "Media" WHERE id=?',
+                [s.mediaId],
+              )
+            : null;
           return {
             id: s.id,
             order: s.order,
@@ -1302,9 +1326,21 @@ async function adminContent(method: string, pathname: string, params: URLSearchP
         if (!step.poseKey) continue;
         const row = byPose.get(step.poseKey) ?? empty();
         if (step.mediaId) {
-          const media = one<any>('SELECT id, url, altUr FROM "Media" WHERE id=?', [step.mediaId]);
+          const media = one<any>(
+            'SELECT id, url, altUr, displayMode, zoom, offsetX, offsetY FROM "Media" WHERE id=?',
+            [step.mediaId],
+          );
           if (media) {
-            const current = row[step.fiqh] ?? { mediaId: media.id, url: media.url, altUr: media.altUr, count: 0 };
+            const current = row[step.fiqh] ?? {
+              mediaId: media.id,
+              url: media.url,
+              altUr: media.altUr,
+              displayMode: media.displayMode,
+              zoom: media.zoom,
+              offsetX: media.offsetX,
+              offsetY: media.offsetY,
+              count: 0,
+            };
             current.count += 1;
             row[step.fiqh] = current;
           }
@@ -1354,6 +1390,14 @@ async function adminContent(method: string, pathname: string, params: URLSearchP
             key,
             source.url,
           ]);
+          if (existing) {
+            updateRow("Media", existing.id, {
+              displayMode: source.displayMode,
+              zoom: source.zoom,
+              offsetX: source.offsetX,
+              offsetY: source.offsetY,
+            });
+          }
           const ownId =
             existing?.id ??
             insertRow("Media", {
@@ -1362,6 +1406,10 @@ async function adminContent(method: string, pathname: string, params: URLSearchP
               poseKey,
               fiqh: key,
               altUr: source.altUr,
+              displayMode: source.displayMode,
+              zoom: source.zoom,
+              offsetX: source.offsetX,
+              offsetY: source.offsetY,
             });
           run('UPDATE "Step" SET mediaId=?, published=1, updatedAt=? WHERE section=? AND poseKey=? AND fiqh=?', [
             ownId,
@@ -1423,6 +1471,7 @@ async function adminUploads(method: string, pathname: string, form: FormData | n
     const poseKey = String(form?.get("poseKey") || "");
     const fiqh = String(form?.get("fiqh") || "hanafi");
     const altUr = String(form?.get("altUr") || "");
+    const display = mediaDisplayFromForm(form);
     const saved = await saveImageFile(file, poseKey);
     if ("error" in saved) return err(saved.status, saved.error);
     const id = insertRow("Media", {
@@ -1431,6 +1480,7 @@ async function adminUploads(method: string, pathname: string, form: FormData | n
       poseKey: poseKey || null,
       fiqh,
       altUr,
+      ...display,
     });
     await persist();
     return json(normalizeRow("Media", one<any>('SELECT * FROM "Media" WHERE id=?', [id])));
@@ -1446,6 +1496,9 @@ async function adminUploads(method: string, pathname: string, form: FormData | n
     if (form?.has("altUr")) data.altUr = String(form.get("altUr") || "");
     if (form?.has("poseKey") && String(form.get("poseKey") || "")) data.poseKey = String(form.get("poseKey"));
     if (form?.has("fiqh") && String(form.get("fiqh") || "")) data.fiqh = String(form.get("fiqh"));
+    if (form && (form.has("displayMode") || form.has("zoom") || form.has("offsetX") || form.has("offsetY"))) {
+      Object.assign(data, mediaDisplayFromForm(form, current));
+    }
     const file = form?.get("file");
     if (file instanceof File) {
       const saved = await saveImageFile(file, data.poseKey || current.poseKey || "photo");

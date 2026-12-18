@@ -4,7 +4,16 @@ import { requirePermission } from "@/lib/auth";
 import { FIQH_KEYS, type FiqhKey } from "@/lib/prayerSequence";
 import { POSES } from "@/lib/mediaPoses";
 
-type ImageInfo = { mediaId: string; url: string; altUr: string; count: number };
+type ImageInfo = {
+  mediaId: string;
+  url: string;
+  altUr: string;
+  count: number;
+  displayMode: string;
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+};
 
 function emptyByFiqh() {
   const out: Record<string, ImageInfo | null> = {};
@@ -22,7 +31,7 @@ export async function GET() {
     select: {
       fiqh: true,
       poseKey: true,
-      media: { select: { id: true, url: true, altUr: true } },
+      media: { select: { id: true, url: true, altUr: true, displayMode: true, zoom: true, offsetX: true, offsetY: true } },
     },
   });
 
@@ -35,6 +44,10 @@ export async function GET() {
         mediaId: step.media.id,
         url: step.media.url,
         altUr: step.media.altUr,
+        displayMode: step.media.displayMode,
+        zoom: step.media.zoom,
+        offsetX: step.media.offsetX,
+        offsetY: step.media.offsetY,
         count: 0,
       };
       current.count += 1;
@@ -49,7 +62,7 @@ export async function GET() {
     byFiqh: byPose.get(pose.key) ?? emptyByFiqh(),
   }));
 
-  return NextResponse.json({ poses });
+  return NextResponse.json({ poses }, { headers: { "Cache-Control": "no-store" } });
 }
 
 // Uses one picture for every step of a prayer action in one method. When the
@@ -83,11 +96,31 @@ export async function POST(req: Request) {
 
     let updated = 0;
     for (const key of FIQH_KEYS) {
-      const own =
-        (await prisma.media.findFirst({ where: { poseKey, fiqh: key, url: source.url } })) ??
-        (await prisma.media.create({
-          data: { url: source.url, kind: "photo", poseKey, fiqh: key, altUr: source.altUr },
-        }));
+      const found = await prisma.media.findFirst({ where: { poseKey, fiqh: key, url: source.url } });
+      const own = found
+        ? await prisma.media.update({
+            where: { id: found.id },
+            data: {
+              altUr: source.altUr,
+              displayMode: source.displayMode,
+              zoom: source.zoom,
+              offsetX: source.offsetX,
+              offsetY: source.offsetY,
+            },
+          })
+        : await prisma.media.create({
+            data: {
+              url: source.url,
+              kind: "photo",
+              poseKey,
+              fiqh: key,
+              altUr: source.altUr,
+              displayMode: source.displayMode,
+              zoom: source.zoom,
+              offsetX: source.offsetX,
+              offsetY: source.offsetY,
+            },
+          });
       const result = await prisma.step.updateMany({
         where: { section: "salah", poseKey, fiqh: key },
         data: { mediaId: own.id, published: true },

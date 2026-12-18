@@ -5,6 +5,8 @@ import initSqlJs from "sql.js";
 import { idbGet, idbSet } from "./idb";
 import { parsePermissions, type PermissionKey } from "@/lib/roles";
 import { HADITH_CONTENT } from "@/lib/hadithContent";
+import { PRAYER_POSE_IMAGES, stepPoseKeyFor } from "@/lib/prayerPoseImages";
+import { POSES } from "@/lib/mediaPoses";
 
 let db: any = null;
 
@@ -26,7 +28,10 @@ export const COLS: Record<string, string[]> = {
   Unit: [
     "id", "prayerKey", "fiqh", "kind", "count", "note", "order", "createdAt", "updatedAt",
   ],
-  Media: ["id", "url", "kind", "poseKey", "fiqh", "altUr", "createdAt"],
+  Media: [
+    "id", "url", "kind", "poseKey", "fiqh", "altUr", "displayMode", "zoom",
+    "offsetX", "offsetY", "createdAt",
+  ],
   Dua: [
     "id", "order", "titleUr", "titleEn", "titleSk", "arabic", "translit", "bodyUr",
     "bodyEn", "bodySk", "audioUrl", "audioUrlAr", "category", "createdAt", "updatedAt",
@@ -93,19 +98,114 @@ function ensureHadithTable(): boolean {
   return true;
 }
 
+// Installed apps keep their old Media table. Add the saved Fit/Crop display
+// columns once, so an update works without clearing app data.
+function ensureMediaDisplayColumns(): boolean {
+  const existing = new Set(all<any>('PRAGMA table_info("Media")').map((row) => row.name));
+  if (!existing.size) return false;
+  let changed = false;
+  const columns: [string, string][] = [
+    ["displayMode", "TEXT NOT NULL DEFAULT 'fit'"],
+    ["zoom", "REAL NOT NULL DEFAULT 1"],
+    ["offsetX", "REAL NOT NULL DEFAULT 0"],
+    ["offsetY", "REAL NOT NULL DEFAULT 0"],
+  ];
+  for (const [name, definition] of columns) {
+    if (existing.has(name)) continue;
+    run(`ALTER TABLE "Media" ADD COLUMN "${name}" ${definition}`);
+    changed = true;
+  }
+  return changed;
+}
+
+const PRAYER_FIQHS = ["hanafi", "ahle_hadith", "ahle_tashee"];
+const POSE_LABELS = new Map(POSES.map((p) => [p.key, p.label]));
+
+// Installed apps keep their old prayer image links. Add the prayer action
+// pictures once and link every Salah step to the correct picture for its
+// prayer and action. A picture uploaded by the admin (/api/files/) is kept.
+function ensurePrayerImages(): boolean {
+  const stepTable = one<any>("SELECT name FROM sqlite_master WHERE type='table' AND name='Step'");
+  const mediaTable = one<any>("SELECT name FROM sqlite_master WHERE type='table' AND name='Media'");
+  if (!stepTable || !mediaTable) return false;
+  let changed = false;
+
+  for (const fiqh of PRAYER_FIQHS) {
+    for (const [poseKey, image] of Object.entries(PRAYER_POSE_IMAGES)) {
+      const existing = one<any>(
+        'SELECT id, url FROM "Media" WHERE poseKey=? AND fiqh=? ORDER BY createdAt ASC LIMIT 1',
+        [poseKey, fiqh],
+      );
+      if (existing) {
+        if (!String(existing.url).startsWith("/api/files/") && existing.url !== image) {
+          run('UPDATE "Media" SET url=?, altUr=? WHERE id=?', [
+            image,
+            POSE_LABELS.get(poseKey) || "",
+            existing.id,
+          ]);
+          changed = true;
+        }
+      } else {
+        insertRow("Media", {
+          url: image,
+          kind: "photo",
+          poseKey,
+          fiqh,
+          altUr: POSE_LABELS.get(poseKey) || "",
+          displayMode: "fit",
+          zoom: 1,
+          offsetX: 0,
+          offsetY: 0,
+        });
+        changed = true;
+      }
+    }
+  }
+
+  const mediaByPose = new Map<string, string>();
+  for (const m of all<any>('SELECT id, poseKey, fiqh FROM "Media" ORDER BY createdAt ASC')) {
+    const key = `${m.fiqh}:${m.poseKey}`;
+    if (!mediaByPose.has(key)) mediaByPose.set(key, m.id);
+  }
+
+  const steps = all<any>(
+    'SELECT id, prayerKey, fiqh, poseKey, blockKey, mediaId, published FROM "Step" WHERE section=?',
+    ["salah"],
+  );
+  for (const s of steps) {
+    const poseKey = stepPoseKeyFor(String(s.prayerKey || ""), String(s.blockKey || ""), String(s.poseKey || ""));
+    const mediaId = mediaByPose.get(`${s.fiqh}:${poseKey}`) ?? null;
+    if (s.poseKey === poseKey && s.mediaId === mediaId && Boolean(s.published) === Boolean(mediaId)) continue;
+    run('UPDATE "Step" SET poseKey=?, mediaId=?, published=?, updatedAt=? WHERE id=?', [
+      poseKey,
+      mediaId,
+      mediaId ? 1 : 0,
+      Date.now(),
+      s.id,
+    ]);
+    changed = true;
+  }
+  return changed;
+}
+
 export async function initDb(): Promise<void> {
   if (db) return;
   const SQL = await initSqlJs({ locateFile: (file: string) => `/${file}` });
   const saved = await idbGet<ArrayBuffer>("kv", "db-main");
   if (saved) {
     db = new SQL.Database(new Uint8Array(saved));
-    if (ensureHadithTable()) await persist();
+    const hadith = ensureHadithTable();
+    const display = ensureMediaDisplayColumns();
+    const prayerImages = ensurePrayerImages();
+    if (hadith || display || prayerImages) await persist();
     return;
   }
   const response = await fetch("/offline/seed.db", { cache: "no-store" });
   if (!response.ok) throw new Error("offline database missing");
   db = new SQL.Database(new Uint8Array(await response.arrayBuffer()));
   ensureHadithTable();
+  ensureMediaDisplayColumns();
+  ensurePrayerImages();
   await persist();
 }
 

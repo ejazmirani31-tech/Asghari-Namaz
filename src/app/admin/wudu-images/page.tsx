@@ -1,15 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
-import { Eye, ImageOff, RefreshCw, Save, Trash2, Upload, X } from "lucide-react";
+import ImageAdjustModal from "@/components/ImageAdjustModal";
+import { imageDisplayStyle, normalizeImageDisplay, type ImageDisplayValues } from "@/lib/mediaDisplay";
+import { Eye, ImageOff, RefreshCw, Save, Trash2, Upload, X, SlidersHorizontal } from "lucide-react";
 
+type MediaInfo = {
+  id: string;
+  url: string;
+  altUr: string;
+  displayMode?: string;
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+};
 type WuduStep = {
   id: string;
   order: number;
   titleUr: string;
   published: boolean;
-  media: { id: string; url: string; altUr: string } | null;
+  media: MediaInfo | null;
 };
+type Editor = { step: WuduStep; file?: File; url: string; mediaId?: string; initial?: Partial<ImageDisplayValues> | null };
 
 export default function AdminWuduImages() {
   const [steps, setSteps] = useState<WuduStep[]>([]);
@@ -17,11 +29,11 @@ export default function AdminWuduImages() {
   const [msg, setMsg] = useState("");
   const [view, setView] = useState<WuduStep | null>(null);
   const [altDraft, setAltDraft] = useState("");
-  // A chosen picture is shown before it is saved.
-  const [pending, setPending] = useState<{ step: WuduStep; file: File; url: string } | null>(null);
+  // A chosen picture opens the editor, so the admin can fit, crop and preview it before saving.
+  const [editor, setEditor] = useState<Editor | null>(null);
 
   const load = () =>
-    fetch("/api/admin/wudu-images")
+    fetch("/api/admin/wudu-images", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setSteps(Array.isArray(d.steps) ? d.steps : []));
   useEffect(() => {
@@ -37,19 +49,28 @@ export default function AdminWuduImages() {
   };
 
   const choose = (step: WuduStep, file: File) => {
-    if (pending) URL.revokeObjectURL(pending.url);
     setMsg("");
-    setPending({ step, file, url: URL.createObjectURL(file) });
+    setEditor({ step, file, url: URL.createObjectURL(file), initial: null });
   };
 
-  // Replace the current photo, or upload the first one for this action.
-  const replace = async (step: WuduStep, file: File) => {
+  const closeEditor = () => {
+    if (editor?.file) URL.revokeObjectURL(editor.url);
+    setEditor(null);
+  };
+
+  // Replace the current photo, or upload the first one for this action, and
+  // save the Fit/Crop settings in the same request.
+  const replace = async (step: WuduStep, file: File, display: ImageDisplayValues) => {
     setBusy(step.id);
     setMsg("");
     const fd = new FormData();
     fd.append("file", file);
     fd.append("poseKey", `wudu_step_${step.order}`);
     fd.append("fiqh", "hanafi");
+    fd.append("displayMode", display.displayMode);
+    fd.append("zoom", String(display.zoom));
+    fd.append("offsetX", String(display.offsetX));
+    fd.append("offsetY", String(display.offsetY));
 
     let mediaId = step.media?.id;
     let res: Response;
@@ -71,12 +92,32 @@ export default function AdminWuduImages() {
     setMsg(`${step.titleUr} کی نئی تصویر محفوظ ہو گئی اور ایپ میں دکھ رہی ہے۔`);
   };
 
-  const confirmPending = async () => {
-    if (!pending) return;
-    const { step, file } = pending;
-    URL.revokeObjectURL(pending.url);
-    setPending(null);
-    await replace(step, file);
+  const saveDisplay = async (step: WuduStep, mediaId: string, display: ImageDisplayValues) => {
+    setBusy(step.id);
+    setMsg("");
+    const fd = new FormData();
+    fd.append("displayMode", display.displayMode);
+    fd.append("zoom", String(display.zoom));
+    fd.append("offsetX", String(display.offsetX));
+    fd.append("offsetY", String(display.offsetY));
+    await fetch(`/api/admin/media/${mediaId}`, { method: "PUT", body: fd });
+    await load();
+    setBusy("");
+    setMsg(`${step.titleUr} کی تصویر کی ترتیب محفوظ ہو گئی۔`);
+  };
+
+  const saveEditor = async (values: ImageDisplayValues) => {
+    if (!editor) return;
+    const { step, file, mediaId } = editor;
+    if (file) {
+      URL.revokeObjectURL(editor.url);
+      setEditor(null);
+      await replace(step, file, values);
+      return;
+    }
+    if (!mediaId) return;
+    setEditor(null);
+    await saveDisplay(step, mediaId, values);
   };
 
   const remove = async (step: WuduStep) => {
@@ -122,14 +163,16 @@ export default function AdminWuduImages() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {steps.map((step) => (
           <div key={step.id} className="card overflow-hidden p-0">
-            <div className="relative aspect-[16/10] bg-[color:var(--photo)]">
+            <div className="relative aspect-[16/10] bg-[color:var(--photo)] overflow-hidden">
               {step.media ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
+                  key={step.media.url}
                   src={step.media.url}
                   alt={step.media.altUr || step.titleUr}
                   loading="lazy"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full"
+                  style={imageDisplayStyle(step.media)}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-[color:var(--muted)]">
@@ -147,17 +190,32 @@ export default function AdminWuduImages() {
               <div className="truncate text-sm font-semibold">{step.titleUr}</div>
               <div className="flex flex-wrap gap-1">
                 {step.media && (
-                  <button
-                    type="button"
-                    className="btn-outline px-2 text-xs"
-                    onClick={() => {
-                      setAltDraft(step.media?.altUr || "");
-                      setView(step);
-                    }}
-                  >
-                    <Eye size={14} strokeWidth={1.8} />
-                    دیکھیں
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn-outline px-2 text-xs"
+                      onClick={() => {
+                        setAltDraft(step.media?.altUr || "");
+                        setView(step);
+                      }}
+                    >
+                      <Eye size={14} strokeWidth={1.8} />
+                      دیکھیں
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-outline px-2 text-xs"
+                      data-adjust-existing={step.id}
+                      onClick={() => {
+                        if (!step.media) return;
+                        setMsg("");
+                        setEditor({ step, url: step.media.url, mediaId: step.media.id, initial: normalizeImageDisplay(step.media) });
+                      }}
+                    >
+                      <SlidersHorizontal size={14} strokeWidth={1.8} />
+                      ایڈجسٹ
+                    </button>
+                  </>
                 )}
                 <label className="btn-gold cursor-pointer px-2 text-xs">
                   <Upload size={14} strokeWidth={1.8} />
@@ -191,51 +249,15 @@ export default function AdminWuduImages() {
         <div className="card p-8 text-center text-sm text-[color:var(--muted)]">مراحل لوڈ ہو رہے ہیں…</div>
       )}
 
-      {pending && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="card w-full max-w-lg space-y-3 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="page-title text-lg">{pending.step.titleUr} - نئی تصویر</h3>
-              <button
-                type="button"
-                className="btn-ghost px-2"
-                onClick={() => {
-                  URL.revokeObjectURL(pending.url);
-                  setPending(null);
-                }}
-                aria-label="بند کریں"
-              >
-                <X size={18} strokeWidth={1.8} />
-              </button>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={pending.url} alt={pending.step.titleUr} className="max-h-72 w-full rounded-2xl object-cover" />
-            <p className="text-xs text-[color:var(--muted)]">
-              یہ تصویر صرف «{pending.step.titleUr}» کے مرحلے میں لگے گی۔ دوسرے مراحل نہیں بدلیں گے۔
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={() => {
-                  URL.revokeObjectURL(pending.url);
-                  setPending(null);
-                }}
-              >
-                منسوخ
-              </button>
-              <button
-                type="button"
-                className="btn-gold"
-                onClick={confirmPending}
-                disabled={busy === pending.step.id}
-              >
-                <Save size={16} strokeWidth={1.8} />
-                محفوظ کریں
-              </button>
-            </div>
-          </div>
-        </div>
+      {editor && (
+        <ImageAdjustModal
+          title={`${editor.step.titleUr} - تصویر ترتیب دیں`}
+          imageUrl={editor.url}
+          initial={editor.initial}
+          busy={busy === editor.step.id}
+          onCancel={closeEditor}
+          onSave={saveEditor}
+        />
       )}
 
       {view && view.media && (
@@ -247,28 +269,34 @@ export default function AdminWuduImages() {
                 <X size={18} strokeWidth={1.8} />
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={view.media.url} alt={view.media.altUr || view.titleUr} className="w-full rounded-2xl" />
+            <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[color:var(--photo)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={view.media.url}
+                src={view.media.url}
+                alt={view.media.altUr || view.titleUr}
+                className="h-full w-full"
+                style={imageDisplayStyle(view.media)}
+              />
+            </div>
             <label className="field">
               <span>تصویر کی تفصیل (alt)</span>
               <input value={altDraft} onChange={(e) => setAltDraft(e.target.value)} />
             </label>
             <div className="flex flex-wrap justify-end gap-2">
-              <label className="btn-outline cursor-pointer">
-                <Upload size={16} strokeWidth={1.8} />
-                نئی تصویر
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setView(null);
-                    choose(view, file);
-                  }}
-                />
-              </label>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() => {
+                  const current = view;
+                  if (!current.media) return;
+                  setView(null);
+                  setEditor({ step: current, url: current.media.url, mediaId: current.media.id, initial: normalizeImageDisplay(current.media) });
+                }}
+              >
+                <SlidersHorizontal size={16} strokeWidth={1.8} />
+                ایڈجسٹ کریں
+              </button>
               <button type="button" className="btn-gold" onClick={saveAlt}>
                 <Save size={16} strokeWidth={1.8} />
                 محفوظ کریں

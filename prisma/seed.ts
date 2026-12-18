@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { buildPrayerSteps, FIQH_KEYS } from "../src/lib/prayerSequence";
+import { PRAYER_POSE_IMAGES, COMMON_POSE_IMAGES } from "../src/lib/prayerPoseImages";
 import { buildJumuahSteps } from "../src/lib/jumuahContent";
 import { KHUTBA_CONTENT } from "../src/lib/khutbaContent";
 import { HADITH_CONTENT } from "../src/lib/hadithContent";
@@ -73,17 +74,8 @@ const unitsByPrayer: Record<string, { kind: string; count: number; note?: string
 // Starter photos that ship with the app. They are only the first data rows;
 // every photo can be replaced in the admin panel.
 const STARTER_POSE_IMAGES: Record<string, string> = {
-  salah_niyyah: "/images/prayer/qiyam.jpg",
-  salah_takbir: "/images/prayer/qiyam.jpg",
-  salah_qiyam: "/images/prayer/qiyam.jpg",
-  salah_ruku: "/images/prayer/ruku.jpg",
-  salah_qauma: "/images/prayer/qiyam.jpg",
-  salah_sajda: "/images/prayer/sajdah.jpg",
-  salah_jalsa: "/images/prayer/jalsah.jpg",
-  salah_qaida: "/images/prayer/tashahhud.jpg",
-  salah_dua: "/images/prayer/tashahhud.jpg",
-  salah_salam_right: "/images/prayer/salam.jpg",
-  salah_salam_left: "/images/prayer/salam.jpg",
+  ...COMMON_POSE_IMAGES,
+  ...PRAYER_POSE_IMAGES,
   jumuah_prep: "/images/prayer/qiyam.jpg",
   jumuah_mosque: "/images/prayer/qiyam.jpg",
   jumuah_khutba_listen: "/images/prayer/tashahhud.jpg",
@@ -109,17 +101,20 @@ async function seedPrayersAndUnits() {
     });
   }
 
-  for (const [poseKey, url] of Object.entries(STARTER_POSE_IMAGES)) {
-    await prisma.media.create({ data: { url, kind: "photo", poseKey, fiqh: "hanafi", altUr: "" } });
+  for (const fiqh of FIQH_KEYS) {
+    for (const [poseKey, url] of Object.entries(STARTER_POSE_IMAGES)) {
+      await prisma.media.create({ data: { url, kind: "photo", poseKey, fiqh, altUr: "" } });
+    }
   }
-  const media = await prisma.media.findMany({ where: { fiqh: "hanafi" } });
-  const mediaByPose = new Map(media.map((m) => [m.poseKey ?? "", m.id]));
+  const allMedia = await prisma.media.findMany();
+  const mediaByPoseByFiqh = new Map<string, string>();
+  for (const m of allMedia) mediaByPoseByFiqh.set(`${m.fiqh}:${m.poseKey ?? ""}`, m.id);
 
   const units = unitsByPrayer;
   for (const fiqh of FIQH_KEYS) {
     for (const p of prayers) {
       for (const s of buildPrayerSteps(p.key, fiqh)) {
-        const mediaId = mediaByPose.get(s.poseKey) ?? null;
+        const mediaId = mediaByPoseByFiqh.get(`${fiqh}:${s.poseKey}`) ?? null;
         await prisma.step.create({
           data: {
             section: "salah",

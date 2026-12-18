@@ -13,5 +13,5 @@ export async function GET(req: Request) {
   if (section) where.section = section;
   if (prayerKey) where.prayerKey = prayerKey;
   const steps = await prisma.step.findMany({ where, orderBy: { order: "asc" }, include: { media: true } });
-  return NextResponse.json(steps);
+  return NextResponse.json(steps, { headers: { "Cache-Control": "no-store" } });
 }

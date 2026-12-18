@@ -21,5 +21,5 @@ export async function GET(req: Request) {
       include: { media: true },
     });
   }
-  return NextResponse.json(steps);
+  return NextResponse.json(steps, { headers: { "Cache-Control": "no-store" } });
 }
