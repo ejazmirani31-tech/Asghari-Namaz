@@ -32,6 +32,7 @@ const groups: NavGroup[] = [
       { href: "/admin/salah", label: "نمازیں", icon: Sunrise, permission: "manageContent" },
       { href: "/admin/jumuah", label: "جمعہ و خطبہ", icon: ScrollText, permission: "manageContent" },
       { href: "/admin/khutba", label: "خطبے کا متن", icon: BookOpen, permission: "manageContent" },
+      { href: "/admin/hadith", label: "احادیثِ نماز", icon: Sparkles, superOnly: true },
       { href: "/admin/duas", label: "دعائیں", icon: Heart, permission: "manageContent" },
       { href: "/admin/azkar", label: "اذکار", icon: Sparkles, permission: "manageContent" },
       { href: "/admin/tasbeeh", label: "تسبیح", icon: Hash, permission: "manageContent" },

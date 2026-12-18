@@ -4,6 +4,7 @@
 import initSqlJs from "sql.js";
 import { idbGet, idbSet } from "./idb";
 import { parsePermissions, type PermissionKey } from "@/lib/roles";
+import { HADITH_CONTENT } from "@/lib/hadithContent";
 
 let db: any = null;
 
@@ -43,6 +44,10 @@ export const COLS: Record<string, string[]> = {
     "textSk", "arabic", "sourceRef", "audioUrl", "audioUrlUr", "audioUrlSk",
     "imageUrl", "published", "createdAt", "updatedAt",
   ],
+  Hadith: [
+    "id", "order", "arabic", "textUr", "textEn", "textSk", "reference", "grade",
+    "approved", "published", "createdAt", "updatedAt",
+  ],
   Setting: ["key", "value"],
   StoredFile: ["id", "name", "mime", "kind", "size", "data", "createdAt"],
   AuditLog: [
@@ -51,17 +56,56 @@ export const COLS: Record<string, string[]> = {
   PasswordReset: ["id", "userId", "tokenHash", "expiresAt", "usedAt", "createdAt"],
 };
 
+const HADITH_TABLE_SQL = `CREATE TABLE IF NOT EXISTS "Hadith" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "order" INTEGER NOT NULL DEFAULT 0,
+  "arabic" TEXT NOT NULL,
+  "textUr" TEXT NOT NULL,
+  "textEn" TEXT NOT NULL DEFAULT '',
+  "textSk" TEXT NOT NULL DEFAULT '',
+  "reference" TEXT NOT NULL DEFAULT '',
+  "grade" TEXT NOT NULL DEFAULT '',
+  "approved" BOOLEAN NOT NULL DEFAULT false,
+  "published" BOOLEAN NOT NULL DEFAULT false,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" DATETIME NOT NULL
+)`;
+
+// An installed app keeps its old database in IndexedDB. Add the Hadith table
+// and the starter hadiths once, so an update works without clearing app data.
+function ensureHadithTable(): boolean {
+  const exists = one<any>("SELECT name FROM sqlite_master WHERE type='table' AND name='Hadith'");
+  if (exists) return false;
+  run(HADITH_TABLE_SQL);
+  for (const h of HADITH_CONTENT) {
+    insertRow("Hadith", {
+      order: h.order,
+      arabic: h.arabic,
+      textUr: h.textUr,
+      textEn: h.textEn,
+      textSk: h.textSk,
+      reference: h.reference,
+      grade: h.grade,
+      approved: true,
+      published: true,
+    });
+  }
+  return true;
+}
+
 export async function initDb(): Promise<void> {
   if (db) return;
   const SQL = await initSqlJs({ locateFile: (file: string) => `/${file}` });
   const saved = await idbGet<ArrayBuffer>("kv", "db-main");
   if (saved) {
     db = new SQL.Database(new Uint8Array(saved));
+    if (ensureHadithTable()) await persist();
     return;
   }
   const response = await fetch("/offline/seed.db", { cache: "no-store" });
   if (!response.ok) throw new Error("offline database missing");
   db = new SQL.Database(new Uint8Array(await response.arrayBuffer()));
+  ensureHadithTable();
   await persist();
 }
 
@@ -107,7 +151,7 @@ export function newId(): string {
   );
 }
 
-const BOOL_COLS = new Set(["published"]);
+const BOOL_COLS = new Set(["published", "approved"]);
 const DATE_COLS = new Set(["createdAt", "updatedAt", "expiresAt", "usedAt"]);
 
 function dbValue(column: string, value: any) {

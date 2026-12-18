@@ -23,6 +23,7 @@ import AdminDuas from "@/app/admin/duas/page";
 import AdminDuasTasbeehAudio from "@/app/admin/duas-tasbeeh-audio/page";
 import AdminJumuah from "@/app/admin/jumuah/page";
 import AdminKhutba from "@/app/admin/khutba/page";
+import AdminHadith from "@/app/admin/hadith/page";
 import AdminMedia from "@/app/admin/media/page";
 import AdminPermissions from "@/app/admin/permissions/page";
 import AdminPrayers from "@/app/admin/prayers/page";
@@ -65,6 +66,7 @@ export const ROUTES: Route[] = [
   { pattern: "/admin/duas-tasbeeh-audio", element: AdminDuasTasbeehAudio, guard: "admin" },
   { pattern: "/admin/jumuah", element: AdminJumuah, guard: "admin" },
   { pattern: "/admin/khutba", element: AdminKhutba, guard: "admin" },
+  { pattern: "/admin/hadith", element: AdminHadith, guard: "admin" },
   { pattern: "/admin/media", element: AdminMedia, guard: "admin" },
   { pattern: "/admin/permissions", element: AdminPermissions, guard: "admin" },
   { pattern: "/admin/prayers", element: AdminPrayers, guard: "admin" },

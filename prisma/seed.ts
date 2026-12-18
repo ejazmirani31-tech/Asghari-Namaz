@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { buildPrayerSteps, FIQH_KEYS } from "../src/lib/prayerSequence";
 import { buildJumuahSteps } from "../src/lib/jumuahContent";
 import { KHUTBA_CONTENT } from "../src/lib/khutbaContent";
+import { HADITH_CONTENT } from "../src/lib/hadithContent";
 import { SARAIKI_WUDU, SARAIKI_PRAYERS, SARAIKI_DUAS, SARAIKI_AZKAR, SARAIKI_TASBEEH } from "../src/lib/saraikiContent";
 
 const prisma = new PrismaClient();
@@ -262,6 +263,24 @@ async function seedTasbeeh() {
   }
 }
 
+async function seedHadiths() {
+  for (const h of HADITH_CONTENT) {
+    await prisma.hadith.create({
+      data: {
+        order: h.order,
+        arabic: h.arabic,
+        textUr: h.textUr,
+        textEn: h.textEn,
+        textSk: h.textSk,
+        reference: h.reference,
+        grade: h.grade,
+        approved: true,
+        published: true,
+      },
+    });
+  }
+}
+
 async function seedAdmin() {
   const email = (process.env.SUPER_ADMIN_EMAIL || "ejazmirani31@gmail.com").toLowerCase();
   const password = process.env.SUPER_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD;
@@ -316,6 +335,8 @@ async function main() {
   if (tasbeehCount === 0) await seedTasbeeh();
   const khCount = await prisma.khutba.count();
   if (khCount === 0) await prisma.khutba.create({ data: { textUr: "", textEn: "", published: true } });
+  const hadithCount = await prisma.hadith.count();
+  if (hadithCount === 0) await seedHadiths();
   await seedAdmin();
   await seedLearner();
   console.log("Seed complete");

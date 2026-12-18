@@ -140,6 +140,8 @@ const adminSettings = await api("/api/admin/settings");
 check("limited Admin is blocked from settings API", adminSettings.status === 401, String(adminSettings.status));
 const adminAudit = await api("/api/admin/audit");
 check("limited Admin is blocked from audit API", adminAudit.status === 401, String(adminAudit.status));
+const adminHadith = await api("/api/admin/hadith");
+check("limited Admin is blocked from hadith management API", adminHadith.status === 401, String(adminHadith.status));
 await page.goto(base + "/admin/steps-not-real", { waitUntil: "domcontentloaded" });
 await page.waitForTimeout(500);
 await page.goto(base + "/admin/salah", { waitUntil: "domcontentloaded" });
@@ -168,6 +170,34 @@ await api("/api/auth/login", {
   body: JSON.stringify({ email: ownerEmail, password: ownerPassword, mode: "admin" }),
 });
 await adminPage.close();
+
+// Ordinary user has read-only access to hadiths
+const readerEmail = `reader${stamp}@test.local`;
+const readerReg = await api("/api/auth/register", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "Reader", email: readerEmail, password: "UserPass12345" }),
+});
+check("ordinary user registers for read-only check", readerReg.ok && readerReg.data.role === "USER", JSON.stringify(readerReg));
+const readerPublic = await api("/api/hadith");
+check("ordinary user can read hadiths", readerPublic.ok && Array.isArray(readerPublic.data) && readerPublic.data.length === 6, String(readerPublic.data?.length));
+const readerAdminList = await api("/api/admin/hadith");
+const readerAdminPost = await api("/api/admin/hadith", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ order: 99, arabic: "x", textUr: "y" }),
+});
+check(
+  "ordinary user cannot add or manage hadiths",
+  readerAdminList.status === 401 && readerAdminPost.status === 401,
+  `${readerAdminList.status}/${readerAdminPost.status}`,
+);
+await api("/api/auth/logout", { method: "POST" });
+await api("/api/auth/login", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email: ownerEmail, password: ownerPassword, mode: "admin" }),
+});
 
 // Super Admin protections
 const selfStatus = await api(`/api/admin/users/${me.data.user.id}`, {
@@ -371,6 +401,68 @@ check("translation save accepted", transSave.ok, JSON.stringify(transSave));
 
 const khutba = await api("/api/admin/khutba");
 check("khutba admin list has 2 khutbas", khutba.ok && khutba.data.length === 2, String(khutba.data?.length));
+
+// Hadith workflow: add, edit, approve, publish (Super Admin only)
+const hadithAdminList = await api("/api/admin/hadith");
+check("admin hadith list has 6 hadiths", hadithAdminList.ok && hadithAdminList.data.length === 6, String(hadithAdminList.data?.length));
+const publicHadith = await api("/api/hadith");
+check(
+  "public hadith list shows only approved published hadiths",
+  publicHadith.ok && publicHadith.data.length === 6 && publicHadith.data.every((h) => h.approved && h.published),
+  String(publicHadith.data?.length),
+);
+const hadithSource = hadithAdminList.data[0];
+const hadithCreate = await api("/api/admin/hadith", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    order: 7,
+    arabic: hadithSource.arabic,
+    textUr: "ٹیسٹ اردو ترجمہ",
+    textSk: "ٹیسٹ سرائیکی ترجمہ",
+    textEn: "test english translation",
+    reference: "ٹیسٹ حوالہ",
+    grade: "ٹیسٹ درجہ",
+    approved: false,
+    published: false,
+  }),
+});
+check("Super Admin adds a draft hadith", hadithCreate.ok && hadithCreate.data.id && hadithCreate.data.approved === false && hadithCreate.data.published === false, JSON.stringify(hadithCreate));
+const draftHadithId = hadithCreate.data.id;
+const draftPublic = await api("/api/hadith");
+check("unapproved draft hadith is not public", draftPublic.data.length === 6 && !draftPublic.data.some((h) => h.id === draftHadithId), String(draftPublic.data?.length));
+const earlyPublish = await api(`/api/admin/hadith/${draftHadithId}`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ published: true }),
+});
+check("hadith cannot be published before approval", earlyPublish.status === 400, String(earlyPublish.status));
+const hadithApprove = await api(`/api/admin/hadith/${draftHadithId}`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ approved: true }),
+});
+check("Super Admin approves a hadith", hadithApprove.ok && hadithApprove.data.approved === true && hadithApprove.data.published === false, JSON.stringify(hadithApprove));
+const approvedPublic = await api("/api/hadith");
+check("approved but unpublished hadith stays hidden", approvedPublic.data.length === 6, String(approvedPublic.data?.length));
+const hadithPublish = await api(`/api/admin/hadith/${draftHadithId}`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ published: true }),
+});
+check("Super Admin publishes an approved hadith", hadithPublish.ok && hadithPublish.data.published === true, JSON.stringify(hadithPublish));
+const publishedPublic = await api("/api/hadith");
+check("published hadith appears in the public list", publishedPublic.data.length === 7 && publishedPublic.data.some((h) => h.id === draftHadithId), String(publishedPublic.data?.length));
+const hadithEdit = await api(`/api/admin/hadith/${draftHadithId}`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ textSk: "ترمیم شدہ سرائیکی ترجمہ" }),
+});
+check("Super Admin edits a hadith", hadithEdit.ok && hadithEdit.data.textSk === "ترمیم شدہ سرائیکی ترجمہ", JSON.stringify(hadithEdit).slice(0, 140));
+const hadithDelete = await api(`/api/admin/hadith/${draftHadithId}`, { method: "DELETE" });
+check("Super Admin deletes a hadith", hadithDelete.ok, JSON.stringify(hadithDelete));
+const finalPublic = await api("/api/hadith");
+check("deleted hadith leaves the public list", finalPublic.data.length === 6 && !finalPublic.data.some((h) => h.id === draftHadithId), String(finalPublic.data?.length));
 
 const duasAdmin = await api("/api/admin/duas");
 check("duas admin list has 5 duas", duasAdmin.ok && duasAdmin.data.length === 5, String(duasAdmin.data?.length));

@@ -144,6 +144,24 @@ model Khutba {
   updatedAt DateTime @updatedAt
 }
 
+// Authentic hadiths about Namaz. Only Super Admin can add, approve and
+// publish; the home page shows only rows with approved = true and
+// published = true.
+model Hadith {
+  id        String   @id @default(cuid())
+  order     Int      @default(0)
+  arabic    String
+  textUr    String
+  textEn    String   @default("")
+  textSk    String   @default("")
+  reference String   @default("")
+  grade     String   @default("")
+  approved  Boolean  @default(false)
+  published Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Dua {
   id        String   @id @default(cuid())
   order     Int      @default(0)

@@ -427,6 +427,21 @@ body {
   }
 }
 
+/* ---------- Hadith carousel ---------- */
+@keyframes hadithIn {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.hadith-slide {
+  animation: hadithIn 0.45s ease both;
+}
+
 /* ---------- Admin ---------- */
 .admin-shell {
   display: flex;

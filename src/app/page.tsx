@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
+import HadithSection from "@/components/HadithSection";
 import BottomNav from "@/components/BottomNav";
 import { useLang } from "@/contexts/LanguageContext";
 import { useFiqh } from "@/contexts/FiqhContext";
@@ -244,6 +245,9 @@ export default function Home() {
                   : lang === "en" ? "Karachi" : "کراچی")}
           </p>
         )}
+
+        {/* Hadith of Salah: between prayer times and the feature cards */}
+        <HadithSection />
 
         {/* Quick tiles */}
         <div className="grid grid-cols-3 gap-2.5">

@@ -4,7 +4,7 @@ This folder contains the Android build of the Asghari Namaz web app. It reuses
 the existing pages, components, styles and content from `../src` and
 `../prisma/seed.db` without changing the web application.
 
-- Version: 1.1.2 (versionCode 4)
+- Version: 1.1.3 (versionCode 5)
 - Application ID: `com.asghari.namaz`
 - Application name: `Asghari Namaz`
 - Minimum Android: 5.1 (API 22), target 34 (Android 14)
@@ -13,7 +13,7 @@ the existing pages, components, styles and content from `../src` and
 - Local database: SQLite (sql.js / SQLite WASM), saved to IndexedDB on the
   device after every change. It starts from the same `prisma/seed.db` snapshot
   as the web app: 5 prayers, 1,155 steps (1,039 salah, 105 jumuah, 11 wudu),
-  33 units, 5 duas, 4 azkar, 4 tasbeeh, 2 khutbas, and 3 accounts.
+  33 units, 5 duas, 4 azkar, 4 tasbeeh, 2 khutbas, 6 hadiths, and 3 accounts.
 
 ## How the offline mode works
 
@@ -42,6 +42,26 @@ storage, and the same resolver covers uploaded audio.
 Fixed in 1.1.2: deleting or replacing an admin picture now removes the old
 file from the device's IndexedDB storage (and the server file store) when no
 other record still uses it. The app storage no longer grows with old pictures.
+
+## Hadith section (version 1.1.3)
+
+The Home dashboard now shows a Hadith of Salah card between the prayer-times
+dashboard and the feature cards. It shows one authentic hadith at a time and
+rotates every 9 seconds with a smooth transition. Users can also swipe, use
+the arrow buttons or tap the dots. Each card shows the Arabic text, the Urdu
+translation, the Saraiki translation, the reference and the verified grade.
+The section follows the app language (Urdu, English, Saraiki).
+
+The 6 starter hadiths are verified Sahih al-Bukhari / Sahih Muslim narrations
+(Bukhari 8, 527, 528, 574, 631; Muslim 16, 85, 233, 635, 667), stored in
+`prisma/seed.db` (and added to an existing installed database once on update)
+so the section works fully offline.
+
+Only the Super Admin can open `/admin/hadith` to add, edit, approve and
+publish hadiths. A hadith must be approved before it can be published, and only
+approved + published hadiths are returned by the public `/api/hadith` list.
+Ordinary users have read-only access; other admins get 401 from the hadith
+management API.
 
 All images, audio, fonts (Amiri, Noto Nastaliq Urdu, Inter), the SQLite
 snapshot and the WebAssembly SQLite engine are packed inside the APK. No prayer
@@ -91,7 +111,7 @@ requested at startup.
 
 ## Install the APK
 
-Copy `release/app-release.apk` (version 1.1.2) to the phone and open it.
+Copy `release/app-release.apk` (version 1.1.3) to the phone and open it.
 Android will ask to allow installation from this source the first time. Accept
 it, then open **Asghari Namaz** from the app list. The phone needs Android 5.1
 or newer.
@@ -103,8 +123,8 @@ the same key.
 
 Current release file:
 
-- `release/app-release.apk` — 17,651,802 bytes
-- SHA-256: `d4883e7fbdedc352ca88dea3fe6ffc039e33382fa18fa2a287517205a06b2cfe`
+- `release/app-release.apk` — 17,659,994 bytes
+- SHA-256: `d095c0bfc606e28f14c8c72d63f0115d540c232cfd7a0d672e74c31bd17187e0`
 
 ## Build from source
 
@@ -144,24 +164,29 @@ node scripts/e2e.mjs     # Chrome, phone viewport, external hosts blocked
 node scripts/e2e-admin.mjs
 ```
 
-## Testing report (2026-12-18, version 1.1.2)
+## Testing report (2026-12-18, version 1.1.3)
 
 Automated checks ran against the built web assets served from `dist/`, in
 installed Google Chrome at a 390×844 phone viewport, with every request to a
 non-local host blocked (airplane mode). Both suites pass:
 
-- `scripts/e2e.mjs` — 69 passed, 0 failed: home, login guard, Super Admin
-  form login, admin panel open, 20 admin pages, 15 prayer/fiqh combinations
-  (1,039 steps), Wudu, Jumuah, duas, azkar, lesson start/advance with Arabic
-  and image, bundled fonts, 24 audio files, user registration, session after
-  restart, SQLite edits after restart, user deactivation, RTL and overflow.
-- `scripts/e2e-admin.mjs` — 52 passed, 0 failed: user create/edit/deactivate,
+- `scripts/e2e.mjs` — 79 passed, 0 failed: home, hadith section (6 local
+  hadiths, Arabic/Urdu/Saraiki, reference and grade, position before feature
+  cards, next button, swipe, automatic rotation within 10 seconds, Urdu /
+  English / Saraiki language selection), login guard, Super Admin form login,
+  admin panel open, 21 admin pages, 15 prayer/fiqh combinations (1,039 steps),
+  Wudu, Jumuah, duas, azkar, lesson start/advance with Arabic and image,
+  bundled fonts, 24 audio files, user registration, session after restart,
+  SQLite edits after restart, user deactivation, RTL and overflow.
+- `scripts/e2e-admin.mjs` — 68 passed, 0 failed: user create/edit/deactivate,
   admin promote/permission/revoke, Super Admin protection, limited-Admin
-  blocks (API 401 and page notice), image upload/serve/show/update/delete,
-  old picture removal from local storage on replace and delete, audio
-  upload/show, khutba image, prayers/units/steps/pose-image/wudu-images/
-  prayer-blocks/translations/duas/azkar/tasbeeh/khutba lists and updates,
-  settings, registration switch, audit log.
+  blocks (API 401 and page notice), ordinary-user read-only hadith access,
+  hadith add/edit/approve/publish/delete workflow (unapproved and unpublished
+  hadiths stay hidden), image upload/serve/show/update/delete, old picture
+  removal from local storage on replace and delete, audio upload/show, khutba
+  image, prayers/units/steps/pose-image/wudu-images/prayer-blocks/
+  translations/duas/azkar/tasbeeh/khutba lists and updates, settings,
+  registration switch, audit log.
 
 Type checks: root `npx tsc --noEmit` and mobile `npx tsc --noEmit -p .` pass.
 `npm run build` and `npx cap sync android` pass.
@@ -194,9 +219,15 @@ and mobile data OFF, debug build through the WebView DevTools protocol):
 - **Uploaded picture (1.1.1)**: uploaded a test photo to the prayer pictures
   screen and assigned it to «نماز · نیت» (Hanafi). The admin card image loaded
   from a local blob URL with width 1600; all 11 prayer pose pictures showed.
+- **Release APK 1.1.3 (hadith section)**: installed with `adb install -r` over
+  the emulator's existing 1.1.1 app data (airplane mode ON). The existing
+  database was upgraded in place with the Hadith table (6 rows), and the Home
+  section rendered with Arabic, Urdu, Saraiki, reference and grade. Next
+  button, swipe and automatic rotation all passed; page width had no
+  horizontal overflow and the section stayed before the feature cards.
 - **Release APK**: installed and launched on the emulator with no fatal log
   error. `apksigner verify` passes v1, v2 and v3. `aapt dump badging` shows
-  `com.asghari.namaz`, versionCode 4, versionName 1.1.2, label
+  `com.asghari.namaz`, versionCode 5, versionName 1.1.3, label
   `Asghari Namaz`, minSdk 22, targetSdk 34, portrait activity, permissions
   `INTERNET` and `RECORD_AUDIO`, and the `<queries>` entry for
   `android.speech.RecognitionService`. The APK contains

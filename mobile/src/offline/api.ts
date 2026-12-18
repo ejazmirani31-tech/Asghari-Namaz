@@ -1023,6 +1023,70 @@ async function adminContent(method: string, pathname: string, params: URLSearchP
     }
   }
 
+  // Hadiths (Super Admin only: add, edit, approve and publish)
+  const hadithFields = ["order", "arabic", "textUr", "textEn", "textSk", "reference", "grade", "approved", "published"];
+  const pickHadith = (raw: any) => {
+    const out: Record<string, any> = {};
+    if (!raw || typeof raw !== "object") return out;
+    for (const key of hadithFields) if (raw[key] !== undefined) out[key] = raw[key];
+    if ("order" in out) out.order = Number(out.order) || 0;
+    if ("approved" in out) out.approved = Boolean(out.approved);
+    if ("published" in out) out.published = Boolean(out.published);
+    for (const key of ["arabic", "textUr", "textEn", "textSk", "reference", "grade"]) {
+      if (key in out) out[key] = String(out[key] ?? "");
+    }
+    return out;
+  };
+  if (pathname === "/api/admin/hadith") {
+    const actor = requireSuperAdmin();
+    if (!actor) return err(401, "unauthorized");
+    if (method === "GET") {
+      return json(
+        all<any>('SELECT * FROM "Hadith" ORDER BY "order" ASC, createdAt ASC').map((r) =>
+          normalizeRow("Hadith", r),
+        ),
+      );
+    }
+    if (method === "POST") {
+      const data = pickHadith(body);
+      if (!String(data.arabic || "").trim() || !String(data.textUr || "").trim()) {
+        return err(400, "arabic and urdu required");
+      }
+      if (data.published && !data.approved) return err(400, "approve before publish");
+      const id = insertRow("Hadith", data);
+      audit(actor, "hadith_created", { targetId: id, detail: String(data.reference || "") });
+      await persist();
+      return json(normalizeRow("Hadith", one<any>('SELECT * FROM "Hadith" WHERE id=?', [id])));
+    }
+  }
+  const hadithId = pathname.match(/^\/api\/admin\/hadith\/([^/]+)$/);
+  if (hadithId) {
+    const actor = requireSuperAdmin();
+    if (!actor) return err(401, "unauthorized");
+    const id = decodeURIComponent(hadithId[1]);
+    const current = one<any>('SELECT * FROM "Hadith" WHERE id=?', [id]);
+    if (!current) return err(404, "not found");
+    if (method === "PUT") {
+      const data = pickHadith(body);
+      const nextApproved = "approved" in data ? Boolean(data.approved) : Boolean(current.approved);
+      const nextPublished = "published" in data ? Boolean(data.published) : Boolean(current.published);
+      if (nextPublished && !nextApproved) return err(400, "approve before publish");
+      if ("arabic" in data && !String(data.arabic).trim()) return err(400, "arabic required");
+      if ("textUr" in data && !String(data.textUr).trim()) return err(400, "urdu required");
+      updateRow("Hadith", id, data);
+      const row = one<any>('SELECT * FROM "Hadith" WHERE id=?', [id]);
+      audit(actor, "hadith_updated", { targetId: id, detail: String(row?.reference || "") });
+      await persist();
+      return json(normalizeRow("Hadith", row));
+    }
+    if (method === "DELETE") {
+      deleteRow("Hadith", id);
+      audit(actor, "hadith_deleted", { targetId: id, detail: String(current.reference || "") });
+      await persist();
+      return json({ ok: true });
+    }
+  }
+
   // Translations
   if (pathname === "/api/admin/translations") {
     const actor = requirePermission("manageTranslations");
@@ -1457,6 +1521,15 @@ export async function handleApi(url: URL, init?: RequestInit): Promise<Response>
     }
     if (method === "POST" && pathname === "/api/auth/reset-password") {
       return err(400, "offline");
+    }
+
+    // Public read-only hadith list for the home dashboard (approved and
+    // published only). The full text lives in local SQLite, so it works offline.
+    if (method === "GET" && pathname === "/api/hadith") {
+      const rows = all<any>(
+        'SELECT * FROM "Hadith" WHERE approved=1 AND published=1 ORDER BY "order" ASC, createdAt ASC',
+      );
+      return json(rows.map((r) => normalizeRow("Hadith", r)));
     }
 
     // Learning content

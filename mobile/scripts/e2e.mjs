@@ -104,6 +104,90 @@ await goto("/");
 await page.waitForTimeout(800);
 check("home renders Arabic title", (await page.locator("text=اصغری نماز").count()) > 0);
 check("home shows Wudu tile", (await page.locator("text=وضو").count()) > 0);
+
+// Hadith of Salah section (offline, between prayer times and feature cards)
+await page.waitForSelector("[data-hadith-section]", { timeout: 5000 });
+const hadithFirst = await page.locator("[data-hadith-section]").innerText();
+const hadithInfo = await page.evaluate(() => {
+  const el = document.querySelector("[data-hadith-section]");
+  return { index: el?.getAttribute("data-hadith-index"), count: el?.getAttribute("data-hadith-count") };
+});
+check(
+  "home shows the hadith section with Arabic, Urdu and Saraiki text",
+  hadithFirst.includes("بُنِيَ الْإِسْلَامُ") &&
+    hadithFirst.includes("اسلام کی بنیاد") &&
+    hadithFirst.includes("اسلام دی بنیاد") &&
+    hadithFirst.includes("صحيح البخاري: 8") &&
+    hadithFirst.includes("صحيح — متفق عليه"),
+  hadithFirst.slice(0, 120),
+);
+check("hadith section loads 6 local hadiths", hadithInfo.count === "6" && hadithInfo.index === "0", JSON.stringify(hadithInfo));
+const hadithOrder = await page.evaluate(() => {
+  const section = document.querySelector("[data-hadith-section]");
+  const tiles = [...document.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/learn/wudu");
+  return Boolean(section && tiles && section.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING);
+});
+check("hadith section sits before the home feature cards", hadithOrder);
+
+// Manual navigation
+await page.locator('[data-hadith-section] button[aria-label="اگلی حدیث"]').click();
+await page.waitForTimeout(250);
+let hadithState = await page.evaluate(() => {
+  const el = document.querySelector("[data-hadith-section]");
+  return { index: el?.getAttribute("data-hadith-index"), text: el?.textContent || "" };
+});
+check(
+  "next button moves to the next hadith",
+  hadithState.index === "1" && hadithState.text.includes("سَأَلْتُ النَّبِيَّ") && hadithState.text.includes("صحيح البخاري: 527"),
+  JSON.stringify(hadithState).slice(0, 160),
+);
+
+// Swipe to the next hadith
+await page.evaluate(() => {
+  const el = document.querySelector("[data-hadith-section]");
+  const base = { bubbles: true, pointerId: 1, pointerType: "touch", isPrimary: true };
+  el.dispatchEvent(new PointerEvent("pointerdown", { ...base, clientX: 320, clientY: 200 }));
+  el.dispatchEvent(new PointerEvent("pointerup", { ...base, clientX: 120, clientY: 205 }));
+});
+await page.waitForTimeout(250);
+const afterSwipe = await page.locator("[data-hadith-section]").getAttribute("data-hadith-index");
+check("swipe moves to the next hadith", afterSwipe === "2", String(afterSwipe));
+
+// Automatic rotation (8-10 seconds)
+const rotated = await page
+  .waitForFunction(
+    () => document.querySelector("[data-hadith-section]")?.getAttribute("data-hadith-index") === "3",
+    null,
+    { timeout: 11000 },
+  )
+  .then(() => true)
+  .catch(() => false);
+check("hadith rotates automatically within 10 seconds", rotated);
+
+// Language selection: Urdu, English and Saraiki
+await page.locator('header button:has-text("EN")').click();
+await page.waitForTimeout(250);
+const hadithEn = await page.locator("[data-hadith-section]").innerText();
+check(
+  "hadith section follows English selection",
+  hadithEn.includes("Hadith of Salah") &&
+    hadithEn.includes("English translation") &&
+    hadithEn.includes("Urdu translation") &&
+    hadithEn.includes("Saraiki translation"),
+  hadithEn.slice(0, 100),
+);
+await page.locator('header button:has-text("سرائیکی")').click();
+await page.waitForTimeout(250);
+const hadithSk = await page.locator("[data-hadith-section]").innerText();
+check(
+  "hadith section follows Saraiki selection",
+  hadithSk.includes("نماز دی حدیث") && hadithSk.includes("سرائیکی ترجمہ") && hadithSk.includes("اردو ترجمہ"),
+  hadithSk.slice(0, 100),
+);
+await page.locator('header button:has-text("اردو")').click();
+await page.waitForTimeout(250);
+const hadithUr = await page.locator("[data-hadith-section]").innerText();
+check("hadith section returns to Urdu selection", hadithUr.includes("حدیثِ نماز") && hadithUr.includes("اردو ترجمہ"));
 const fontsLoaded = await page.evaluate(async () => {
   await document.fonts.ready;
   const faces = [...document.fonts].map((f) => f.family.replace(/["']/g, ""));
@@ -138,7 +222,7 @@ check("stats has 2 admins", statsRes.totalAdmins === 2, JSON.stringify(statsRes)
 const adminPaths = [
   "/admin/users", "/admin/admins", "/admin/permissions", "/admin/audit",
   "/admin/settings", "/admin/prayers", "/admin/salah", "/admin/jumuah",
-  "/admin/duas", "/admin/azkar", "/admin/tasbeeh", "/admin/khutba",
+  "/admin/duas", "/admin/azkar", "/admin/tasbeeh", "/admin/khutba", "/admin/hadith",
   "/admin/translations", "/admin/media", "/admin/salah-images", "/admin/wudu-images",
   "/admin/salah-audio", "/admin/quran-audio", "/admin/duas-tasbeeh-audio", "/admin/wudu",
 ];
