@@ -56,6 +56,55 @@ export async function saveAudio(file: File): Promise<SavedFile | SaveError> {
   return write(name, Buffer.from(await file.arrayBuffer()), AUDIO_MIME[ext] ?? "audio/mpeg", "audio");
 }
 
+// Removes an uploaded file when no content row points at it any more. A file
+// can be shared (for example one photo used by all three methods), so call
+// this after the row that used it is changed or deleted.
+export async function removeStoredFileIfUnused(url: string | null | undefined): Promise<void> {
+  if (!url || !url.startsWith("/api/files/")) return;
+  const id = url.slice("/api/files/".length).split(/[?#]/)[0];
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return;
+  const canonical = `/api/files/${id}`;
+  const [media, step, khutba, dua, azkar, tasbeeh] = await Promise.all([
+    prisma.media.findFirst({ where: { url: canonical }, select: { id: true } }),
+    prisma.step.findFirst({
+      where: {
+        OR: [
+          { imageUrl: canonical },
+          { audioUrl: { contains: canonical } },
+          { audioUrlSk: { contains: canonical } },
+          { audioUrlAr: { contains: canonical } },
+        ],
+      },
+      select: { id: true },
+    }),
+    prisma.khutba.findFirst({
+      where: {
+        OR: [
+          { imageUrl: canonical },
+          { audioUrl: { contains: canonical } },
+          { audioUrlUr: { contains: canonical } },
+          { audioUrlSk: { contains: canonical } },
+        ],
+      },
+      select: { id: true },
+    }),
+    prisma.dua.findFirst({
+      where: { OR: [{ audioUrl: { contains: canonical } }, { audioUrlAr: { contains: canonical } }] },
+      select: { id: true },
+    }),
+    prisma.azkar.findFirst({
+      where: { OR: [{ audioUrl: { contains: canonical } }, { audioUrlAr: { contains: canonical } }] },
+      select: { id: true },
+    }),
+    prisma.tasbeeh.findFirst({
+      where: { OR: [{ audioUrl: { contains: canonical } }, { audioUrlAr: { contains: canonical } }] },
+      select: { id: true },
+    }),
+  ]);
+  if (media || step || khutba || dua || azkar || tasbeeh) return;
+  await prisma.storedFile.deleteMany({ where: { id } });
+}
+
 export async function saveImage(file: File, poseKey: string): Promise<SavedFile | SaveError> {
   const ext = path.extname(file.name).toLowerCase();
   if (!IMAGE_EXT.includes(ext)) return { error: "image only", status: 400 };

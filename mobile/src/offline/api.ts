@@ -24,6 +24,7 @@ import {
   type SessionUser,
 } from "./db";
 import { idbDel, idbGet, idbSet } from "./idb";
+import { forgetOfflineFile } from "./files";
 import {
   PERMISSION_KEYS,
   parsePermissions,
@@ -232,6 +233,44 @@ async function serveFile(id: string) {
       "cache-control": "public, max-age=31536000, immutable",
     },
   });
+}
+
+const FILE_URL_PREFIX = "/api/files/";
+
+function fileIdOfUrl(url: string | null | undefined): string | null {
+  if (!url || !url.startsWith(FILE_URL_PREFIX)) return null;
+  const id = url.slice(FILE_URL_PREFIX.length).split(/[?#]/)[0];
+  return /^[a-zA-Z0-9_-]+$/.test(id) ? id : null;
+}
+
+// One uploaded file can be shared by several rows (for example a prayer
+// picture used by all three methods), so check every content table before
+// removing it.
+function isFileReferenced(url: string) {
+  const queries: [string, string[]][] = [
+    ['"Media"', ['url']],
+    ['"Step"', ['imageUrl', 'audioUrl', 'audioUrlSk', 'audioUrlAr']],
+    ['"Khutba"', ['imageUrl', 'audioUrl', 'audioUrlUr', 'audioUrlSk']],
+    ['"Dua"', ['audioUrl', 'audioUrlAr']],
+    ['"Azkar"', ['audioUrl', 'audioUrlAr']],
+    ['"Tasbeeh"', ['audioUrl', 'audioUrlAr']],
+  ];
+  for (const [table, columns] of queries) {
+    const where = columns.map((column) => `instr("${column}", ?) > 0`).join(' OR ');
+    const found = one<any>(`SELECT 1 AS n FROM ${table} WHERE ${where} LIMIT 1`, columns.map(() => url));
+    if (found) return true;
+  }
+  return false;
+}
+
+async function removeStoredFile(url: string | null | undefined) {
+  const id = fileIdOfUrl(url);
+  if (!id) return;
+  const canonical = `${FILE_URL_PREFIX}${id}`;
+  if (isFileReferenced(canonical)) return;
+  run('DELETE FROM "StoredFile" WHERE id=?', [id]);
+  await idbDel("files", id);
+  forgetOfflineFile(id);
 }
 
 // ---- Auth -----------------------------------------------------------------
@@ -848,8 +887,10 @@ async function adminContent(method: string, pathname: string, params: URLSearchP
     if (!actor) return err(401, "unauthorized");
     const id = decodeURIComponent(mediaId[1]);
     if (method === "DELETE") {
+      const current = one<any>('SELECT * FROM "Media" WHERE id=?', [id]);
       run('UPDATE "Step" SET mediaId=NULL, published=0 WHERE mediaId=?', [id]);
       deleteRow("Media", id);
+      if (current?.url) await removeStoredFile(current.url);
       await persist();
       return json({ ok: true });
     }
@@ -962,15 +1003,21 @@ async function adminContent(method: string, pathname: string, params: URLSearchP
       const picked = pickKhutbaFields(body || {}) as Record<string, unknown>;
       const data = filterKhutbaFields(actor, picked);
       if (!Object.keys(data).length) return err(403, "nothing to update");
+      const before = one<any>('SELECT imageUrl FROM "Khutba" WHERE id=?', [id]);
       updateRow("Khutba", id, data);
       const row = one<any>('SELECT * FROM "Khutba" WHERE id=?', [id]);
       if (!row) return err(404, "not found");
+      if ("imageUrl" in data && before?.imageUrl && before.imageUrl !== row.imageUrl) {
+        await removeStoredFile(before.imageUrl);
+      }
       audit(actor, "khutba_updated", { targetId: id, detail: String(row.slug || "") });
       await persist();
       return json(normalizeRow("Khutba", row));
     }
     if (method === "DELETE") {
+      const row = one<any>('SELECT imageUrl FROM "Khutba" WHERE id=?', [id]);
       deleteRow("Khutba", id);
+      if (row?.imageUrl) await removeStoredFile(row.imageUrl);
       await persist();
       return json({ ok: true });
     }
@@ -1343,6 +1390,7 @@ async function adminUploads(method: string, pathname: string, form: FormData | n
     }
     if (!Object.keys(data).length) return err(400, "nothing to update");
     updateRow("Media", id, data);
+    if (data.url && data.url !== current.url) await removeStoredFile(current.url);
     await persist();
     return json(normalizeRow("Media", one<any>('SELECT * FROM "Media" WHERE id=?', [id])));
   }

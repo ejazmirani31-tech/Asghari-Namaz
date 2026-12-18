@@ -4,7 +4,7 @@ This folder contains the Android build of the Asghari Namaz web app. It reuses
 the existing pages, components, styles and content from `../src` and
 `../prisma/seed.db` without changing the web application.
 
-- Version: 1.1.1 (versionCode 3)
+- Version: 1.1.2 (versionCode 4)
 - Application ID: `com.asghari.namaz`
 - Application name: `Asghari Namaz`
 - Minimum Android: 5.1 (API 22), target 34 (Android 14)
@@ -38,6 +38,10 @@ Fixed in 1.1.1: an uploaded prayer picture was saved but the admin card showed
 an empty image area, because `<img src="/api/files/...">` cannot reach the
 local file store in the Android WebView. The image now loads from local
 storage, and the same resolver covers uploaded audio.
+
+Fixed in 1.1.2: deleting or replacing an admin picture now removes the old
+file from the device's IndexedDB storage (and the server file store) when no
+other record still uses it. The app storage no longer grows with old pictures.
 
 All images, audio, fonts (Amiri, Noto Nastaliq Urdu, Inter), the SQLite
 snapshot and the WebAssembly SQLite engine are packed inside the APK. No prayer
@@ -87,7 +91,7 @@ requested at startup.
 
 ## Install the APK
 
-Copy `release/app-release.apk` (version 1.1.1) to the phone and open it.
+Copy `release/app-release.apk` (version 1.1.2) to the phone and open it.
 Android will ask to allow installation from this source the first time. Accept
 it, then open **Asghari Namaz** from the app list. The phone needs Android 5.1
 or newer.
@@ -100,7 +104,7 @@ the same key.
 Current release file:
 
 - `release/app-release.apk` — 17,651,802 bytes
-- SHA-256: `1890ba6f975983067ef9bd6a6931575a3b64055ca86244117ebe9fa317972a35`
+- SHA-256: `d4883e7fbdedc352ca88dea3fe6ffc039e33382fa18fa2a287517205a06b2cfe`
 
 ## Build from source
 
@@ -140,7 +144,7 @@ node scripts/e2e.mjs     # Chrome, phone viewport, external hosts blocked
 node scripts/e2e-admin.mjs
 ```
 
-## Testing report (2026-12-18, version 1.1.1)
+## Testing report (2026-12-18, version 1.1.2)
 
 Automated checks ran against the built web assets served from `dist/`, in
 installed Google Chrome at a 390×844 phone viewport, with every request to a
@@ -151,10 +155,11 @@ non-local host blocked (airplane mode). Both suites pass:
   (1,039 steps), Wudu, Jumuah, duas, azkar, lesson start/advance with Arabic
   and image, bundled fonts, 24 audio files, user registration, session after
   restart, SQLite edits after restart, user deactivation, RTL and overflow.
-- `scripts/e2e-admin.mjs` — 51 passed, 0 failed: user create/edit/deactivate,
+- `scripts/e2e-admin.mjs` — 52 passed, 0 failed: user create/edit/deactivate,
   admin promote/permission/revoke, Super Admin protection, limited-Admin
   blocks (API 401 and page notice), image upload/serve/show/update/delete,
-  audio upload/show, khutba image, prayers/units/steps/pose-image/wudu-images/
+  old picture removal from local storage on replace and delete, audio
+  upload/show, khutba image, prayers/units/steps/pose-image/wudu-images/
   prayer-blocks/translations/duas/azkar/tasbeeh/khutba lists and updates,
   settings, registration switch, audit log.
 
@@ -191,7 +196,7 @@ and mobile data OFF, debug build through the WebView DevTools protocol):
   from a local blob URL with width 1600; all 11 prayer pose pictures showed.
 - **Release APK**: installed and launched on the emulator with no fatal log
   error. `apksigner verify` passes v1, v2 and v3. `aapt dump badging` shows
-  `com.asghari.namaz`, versionCode 3, versionName 1.1.1, label
+  `com.asghari.namaz`, versionCode 4, versionName 1.1.2, label
   `Asghari Namaz`, minSdk 22, targetSdk 34, portrait activity, permissions
   `INTERNET` and `RECORD_AUDIO`, and the `<queries>` entry for
   `android.speech.RecognitionService`. The APK contains

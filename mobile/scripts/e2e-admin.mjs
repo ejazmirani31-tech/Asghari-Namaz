@@ -237,6 +237,41 @@ const mediaEdit = await page.evaluate(async (id) => {
   return { status: r.status, body: await r.json() };
 }, newMedia.id);
 check("media alt text can be updated", mediaEdit.status === 200 && mediaEdit.body.altUr === "updated-alt", JSON.stringify(mediaEdit));
+let currentMediaUrl = newMedia.url;
+const mediaReplace = await page.evaluate(async ({ id, oldUrl }) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 200;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#E8C98F";
+  ctx.fillRect(0, 0, 320, 200);
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+  const form = new FormData();
+  form.append("file", new File([blob], "replacement.png", { type: "image/png" }));
+  form.append("poseKey", "salah_qiyam");
+  form.append("fiqh", "hanafi");
+  const r = await fetch(`/api/admin/media/${id}`, { method: "PUT", body: form });
+  const body = await r.json();
+  const oldStatus = (await fetch(oldUrl)).status;
+  const newStatus = body.url ? (await fetch(body.url)).status : 0;
+  const oldId = oldUrl.split("/").pop();
+  const oldInStore = await new Promise((resolve) => {
+    const req = indexedDB.open("asghari-namaz-offline");
+    req.onsuccess = () => {
+      const get = req.result.transaction("files", "readonly").objectStore("files").get(oldId);
+      get.onsuccess = () => resolve(Boolean(get.result));
+      get.onerror = () => resolve(true);
+    };
+    req.onerror = () => resolve(true);
+  });
+  return { status: r.status, url: body.url, oldStatus, newStatus, oldInStore };
+}, { id: newMedia.id, oldUrl: newMedia.url });
+check(
+  "replaced picture removes the old file from local storage",
+  mediaReplace.status === 200 && mediaReplace.url && mediaReplace.url !== newMedia.url && mediaReplace.oldStatus === 404 && mediaReplace.newStatus === 200 && mediaReplace.oldInStore === false,
+  JSON.stringify(mediaReplace),
+);
+if (mediaReplace.url) currentMediaUrl = mediaReplace.url;
 
 const audioUpload = await page.evaluate(async () => {
   const bytes = new Uint8Array(2000);
@@ -354,8 +389,25 @@ const mediaList = await api("/api/admin/media");
 check("media list includes the uploaded photo", mediaList.ok && mediaList.data.some((m) => m.id === newMedia.id), String(mediaList.data?.length));
 const mediaDelete = await api(`/api/admin/media/${newMedia.id}`, { method: "DELETE" });
 check("media delete works", mediaDelete.ok);
-const mediaGone = await page.evaluate(async (url) => (await fetch(url)).status, newMedia.url);
-check("deleted media is still readable only if referenced (file store kept)", mediaGone === 200 || mediaGone === 404, String(mediaGone));
+const mediaGone = await page.evaluate(async (url) => {
+  const status = (await fetch(url)).status;
+  const id = url.split("/").pop();
+  const inStore = await new Promise((resolve) => {
+    const req = indexedDB.open("asghari-namaz-offline");
+    req.onsuccess = () => {
+      const get = req.result.transaction("files", "readonly").objectStore("files").get(id);
+      get.onsuccess = () => resolve(Boolean(get.result));
+      get.onerror = () => resolve(true);
+    };
+    req.onerror = () => resolve(true);
+  });
+  return { status, inStore };
+}, currentMediaUrl);
+check(
+  "deleted picture removes its file from local storage",
+  mediaGone.status === 404 && mediaGone.inStore === false,
+  JSON.stringify(mediaGone),
+);
 
 // ---- Settings and registration switch ------------------------------------
 const closed = await api("/api/admin/settings", {

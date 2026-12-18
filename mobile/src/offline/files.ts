@@ -8,10 +8,12 @@ import { idbGet } from "./idb";
 const FILE_PREFIX = "/api/files/";
 const blobById = new Map<string, string>();
 const pending = new Map<string, Promise<string | null>>();
+const removed = new Set<string>();
 
 async function blobUrlFor(id: string): Promise<string | null> {
   const cached = blobById.get(id);
   if (cached) return cached;
+  if (removed.has(id)) return null;
   const busy = pending.get(id);
   if (busy) return busy;
   const task = (async () => {
@@ -21,6 +23,11 @@ async function blobUrlFor(id: string): Promise<string | null> {
       const url = URL.createObjectURL(
         new Blob([stored.data], { type: stored.mime || "application/octet-stream" }),
       );
+      // The file can be removed while it is loading.
+      if (removed.has(id)) {
+        URL.revokeObjectURL(url);
+        return null;
+      }
       blobById.set(id, url);
       return url;
     } catch {
@@ -75,6 +82,19 @@ function isMediaElement(el: Element): boolean {
     el instanceof HTMLMediaElement ||
     el instanceof HTMLSourceElement
   );
+}
+
+// Drops the cached blob URL after the file is removed from local storage, so
+// the app does not keep the removed picture in memory.
+export function forgetOfflineFile(id: string) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return;
+  removed.add(id);
+  const url = blobById.get(id);
+  if (url) {
+    URL.revokeObjectURL(url);
+    blobById.delete(id);
+  }
+  pending.delete(id);
 }
 
 export function installOfflineFiles() {
