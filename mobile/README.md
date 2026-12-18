@@ -4,7 +4,7 @@ This folder contains the Android build of the Asghari Namaz web app. It reuses
 the existing pages, components, styles and content from `../src` and
 `../prisma/seed.db` without changing the web application.
 
-- Version: 1.1.3 (versionCode 5)
+- Version: 1.1.4 (versionCode 6)
 - Application ID: `com.asghari.namaz`
 - Application name: `Asghari Namaz`
 - Minimum Android: 5.1 (API 22), target 34 (Android 14)
@@ -111,7 +111,7 @@ requested at startup.
 
 ## Install the APK
 
-Copy `release/app-release.apk` (version 1.1.3) to the phone and open it.
+Copy `release/app-release.apk` (version 1.1.4) to the phone and open it.
 Android will ask to allow installation from this source the first time. Accept
 it, then open **Asghari Namaz** from the app list. The phone needs Android 5.1
 or newer.
