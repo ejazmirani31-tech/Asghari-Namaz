@@ -360,12 +360,33 @@ export default function PrayerLesson({
   };
 
   const startMic = () => {
+    const nativeVoice = typeof window !== "undefined" ? (window as any).__nativeVoice : null;
     if (listening) {
       try { recRef.current?.stop(); } catch { /* noop */ }
+      try { nativeVoice?.stop?.(); } catch { /* noop */ }
       setListening(false);
       return;
     }
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (nativeVoice) {
+      setListening(true);
+      setHint("بولیں: اگلا، دوبارہ، رکو…");
+      nativeVoice
+        .start("ur-PK")
+        .then((text: string) => {
+          setListening(false);
+          if (text) handleVoice(text);
+        })
+        .catch((err: any) => {
+          setListening(false);
+          const code = String(err?.code || err?.message || "");
+          if (/denied|permission/i.test(code)) setHint("مائیک کی اجازت دیں، پھر دوبارہ کوشش کریں۔");
+          else if (!/cancelled/i.test(code)) setHint("آواز سمجھ نہیں آئی۔ دوبارہ کوشش کریں۔");
+        });
+      return;
+    }
+    const SR = (window as any).__nativeSpeechOnly
+      ? null
+      : (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { setMicOk(false); setHint("اس براؤزر میں مائیک کی سہولت نہیں ہے۔"); return; }
     try {
       const rec: Recognition = new SR();

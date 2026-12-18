@@ -4,6 +4,7 @@ This folder contains the Android build of the Asghari Namaz web app. It reuses
 the existing pages, components, styles and content from `../src` and
 `../prisma/seed.db` without changing the web application.
 
+- Version: 1.1.0 (versionCode 2)
 - Application ID: `com.asghari.namaz`
 - Application name: `Asghari Namaz`
 - Minimum Android: 5.1 (API 22), target 34 (Android 14)
@@ -11,8 +12,8 @@ the existing pages, components, styles and content from `../src` and
 - Framework: Capacitor 6 + Vite (existing React pages bundled as local assets)
 - Local database: SQLite (sql.js / SQLite WASM), saved to IndexedDB on the
   device after every change. It starts from the same `prisma/seed.db` snapshot
-  as the web app: 5 prayers, 1,155 steps (1,039 with a photo, which the API
-  shows), 33 units, 5 duas, 4 azkar, 4 tasbeeh, 2 khutbas, and 3 accounts.
+  as the web app: 5 prayers, 1,155 steps (1,039 salah, 105 jumuah, 11 wudu),
+  33 units, 5 duas, 4 azkar, 4 tasbeeh, 2 khutbas, and 3 accounts.
 
 ## How the offline mode works
 
@@ -31,20 +32,68 @@ SQLite database instead of a server. That covers:
 - Uploaded images are resized to 1600×1000 WebP in the WebView (same rule as
   the server) and saved in IndexedDB with a metadata row in SQLite.
 
-All images, audio (24 recitation files), fonts (Amiri, Noto Nastaliq Urdu,
-Inter), the SQLite snapshot and the WebAssembly SQLite engine are packed inside
-the APK. No prayer content is loaded from an external URL.
+All images, audio, fonts (Amiri, Noto Nastaliq Urdu, Inter), the SQLite
+snapshot and the WebAssembly SQLite engine are packed inside the APK. No prayer
+content is loaded from an external URL.
+
+## Saraiki content (version 1.1.0)
+
+The Saraiki fields in `prisma/seed.db` and in the seed/generator source files
+now hold real Saraiki (Multani / Dera Ghazi Khan) text instead of English:
+
+- 1,039 salah steps (54 unique Saraiki title/text fields), 11 wudu steps,
+  5 duas, 4 azkar, 4 tasbeeh names and 5 prayer names/introductions.
+- 108 unique English Saraiki fields (2,132 field values) were replaced.
+- Arabic and Urdu text, and the 105 Jumuah steps and 2 khutbas, are unchanged.
+- 0 Saraiki fields were left unchanged; all were translated as plain
+  instructional text. A local scholar can still review the wording before
+  publishing.
+
+`prisma/upgrade-saraiki.ts` applies the translations to `prisma/seed.db`;
+`src/lib/saraikiContent.ts` is the single source used by `prayerSequence.ts`,
+`prisma/seed.ts` and `prisma/upgrade-salah.ts`.
+
+## Offline prayer times
+
+The Home screen calculates the five prayer times on the device with a local
+sun-position calculation (University of Islamic Sciences, Karachi method:
+Fajr 18°, Isha 18°, standard Asr, Maghrib at sunset). It first tries the
+online aladhan API when internet and location (or the default Karachi
+coordinates) are available. If the request fails, the calculated local times
+stay on screen with the label **«آف لائن مقامی حساب · کراچی»** (or the user's
+location if location was allowed). The app never shows invented times. If the
+local calculation cannot be made (for example at very high latitude) and
+internet is missing, the card says **«اوقات دستیاب نہیں»** and
+**«انٹرنیٹ درکار ہے»**.
+
+## Microphone and voice assistant
+
+Android WebView does not provide a dependable Web Speech API. The app now has
+a native Capacitor plugin `MobileVoice` (`MobileVoicePlugin.java`) that uses
+Android `SpeechRecognizer` with the `RECORD_AUDIO` runtime permission. The
+plugin is used by the voice assistant and by lesson voice commands when the
+device has a speech recognition service. On the web build the existing browser
+speech API is still used. If no speech service exists on the device, the
+voice assistant shows **«وائس سپورٹ دستیاب نہیں»** and the lesson hides the
+microphone button; no crash occurs. No microphone or location permission is
+requested at startup.
 
 ## Install the APK
 
-Copy `release/app-release.apk` to the phone and open it. Android will ask to
-allow installation from this source the first time. Accept it, then open
-**Asghari Namaz** from the app list.
+Copy `release/app-release.apk` (version 1.1.0) to the phone and open it.
+Android will ask to allow installation from this source the first time. Accept
+it, then open **Asghari Namaz** from the app list. The phone needs Android 5.1
+or newer.
 
 `release/app-debug.apk` is the debug build. `release/asghari-release.jks` is
 the release signing key and `release/keystore-password.txt` holds its password.
 Keep both private and back them up: Android only installs an update signed with
 the same key.
+
+Current release file:
+
+- `release/app-release.apk` — 17,651,802 bytes
+- SHA-256: `da03a4f22222ed0d326a6b81f55ed8d0bd6e214d1f6017b3c2532349acd6ec56`
 
 ## Build from source
 
@@ -81,19 +130,20 @@ apksigner sign --ks asghari-release.jks --out app-release.apk aligned.apk
 cd mobile
 npm run preview          # http://127.0.0.1:4173
 node scripts/e2e.mjs     # Chrome, phone viewport, external hosts blocked
+node scripts/e2e-admin.mjs
 ```
 
-## Testing report
+## Testing report (2026-12-18, version 1.1.0)
 
-Automated checks run on 2026-12-17 against the built web assets served from
-`dist/`, in installed Google Chrome at a 390×844 phone viewport, with every
-request to a non-local host blocked (airplane mode). Both suites pass:
+Automated checks ran against the built web assets served from `dist/`, in
+installed Google Chrome at a 390×844 phone viewport, with every request to a
+non-local host blocked (airplane mode). Both suites pass:
 
 - `scripts/e2e.mjs` — 69 passed, 0 failed: home, login guard, Super Admin
-  form login, admin panel open, 20 admin pages, 15 prayer/fiqh combinations,
-  Wudu, Jumuah, duas, azkar, lesson start/advance with Arabic and image,
-  bundled fonts, 24 audio files, user registration, session after restart,
-  SQLite edits after restart, user deactivation, RTL and overflow.
+  form login, admin panel open, 20 admin pages, 15 prayer/fiqh combinations
+  (1,039 steps), Wudu, Jumuah, duas, azkar, lesson start/advance with Arabic
+  and image, bundled fonts, 24 audio files, user registration, session after
+  restart, SQLite edits after restart, user deactivation, RTL and overflow.
 - `scripts/e2e-admin.mjs` — 49 passed, 0 failed: user create/edit/deactivate,
   admin promote/permission/revoke, Super Admin protection, limited-Admin
   blocks (API 401 and page notice), image upload/serve/update/delete, audio
@@ -101,65 +151,76 @@ request to a non-local host blocked (airplane mode). Both suites pass:
   prayer-blocks/translations/duas/azkar/tasbeeh/khutba lists and updates,
   settings, registration switch, audit log.
 
-Android build checks: `assembleDebug` and `assembleRelease` succeeded; the
-release APK is zipaligned and passes `apksigner verify` (v1, v2, v3).
-`aapt dump badging` shows `com.asghari.namaz`, label `Asghari Namaz`, minSdk
-22, targetSdk 34, portrait activity, and only the `INTERNET` permission. The
-APK contains `offline/seed.db`, `sql-wasm-browser.wasm`, 16 font files, 24
-prayer MP3 files and the placed images; no `.env`, `.jks` or password file is
-inside the APK.
+Type checks: root `npx tsc --noEmit` and mobile `npx tsc --noEmit -p .` pass.
+`npm run build` and `npx cap sync android` pass.
 
-Android emulator check (2026-12-17, Android 14 / API 34, x86_64, airplane mode
-ON with Wi-Fi and mobile data off):
+Android emulator check (Android 14 / API 34, x86_64, airplane mode ON, Wi-Fi
+and mobile data OFF, debug build through the WebView DevTools protocol):
 
-- Debug APK installed and started. The first build crashed on launch because
-the Home page asked for GPS before Capacitor's Android permission launcher was
-ready. The native shell now answers that request as denied (no location
-permission is requested) and the Home page uses its default city coordinates.
-- After the fix, 21 on-device checks passed in the real WebView: RTL home,
-fonts, signed-out start, login guard, Super Admin form login, admin stats, all
-20 admin pages, all 15 prayer/fiqh sets (1,039 steps with photos), Wudu images,
-Jumuah steps and 2 khutbas, lesson photo display, MP3 fetch and decode (duration
-read from the audio file), lesson start and advance, duas/azkar/tasbeeh counts,
-and Super Admin user create/promote and settings save.
-- A full force-stop and restart kept the Super Admin session and the saved
-SQLite changes (2 checks passed).
-- Limited Admin check on device: opened users (200), blocked from steps,
-settings and audit (401), blocked from changing roles (403), Super Admin row
-protected (403); owner session restored (4 checks passed).
-- Android back button: back on an inner page returns to Home and stays in the
-app; back on Home moves the app to the background and keeps its process alive.
-- Real touch input on the Namazein tile opened `/learn/salah`.
-- No crash or fatal WebView log lines after the fix.
-- The signed release APK was also installed and started on the same emulator
-with no crash.
+- **45 passed, 0 failed**: home offline times (5 calculated times and the
+  offline label), all content checks (Saraiki title/text on all 1,039 salah
+  steps, 11 wudu steps, Jumuah steps, 2 khutbas, 5 duas, 4 azkar, 4 tasbeeh,
+  5 prayers; Urdu and Arabic preserved; 40 bundled images loaded), signed-out
+  login guard, Super Admin form login, admin stats, all 20 admin pages,
+  Wudu page with images, lesson start, move to an Arabic step with title and
+  image, pause, resume, replay and next, normal user registration with admin
+  API blocked, Super Admin create user and promote limited Admin, limited
+  Admin allowed user management and blocked from prayer content and settings,
+  and Super Admin settings save.
+- **Audio**: all 24 bundled MP3 files (the folder has 25 entries: 24 MP3 +
+  `CREDITS.md`) loaded with a valid duration, played, advanced in time, paused,
+  and replayed from the start. Four short files (`takbeer`, `salam`,
+  `fatiha-03`, `ikhlas-02`) played to the `ended` event. Lesson controls
+  (play, pause, resume, replay, next step) passed.
+- **Persistence after force-stop and restart with airplane mode still ON**:
+  4 passed, 0 failed (Super Admin session, created user, offline times, offline
+  note).
+- **Microphone**: `MobileVoice` plugin is registered; its `isAvailable` call
+  returns false on this emulator (no speech recognition service is installed).
+  The call fails safely with `unavailable` and the UI shows the clear
+  fallback message; no crash and no startup permission prompt.
+- **Release APK**: installed and launched on the emulator with no fatal log
+  error. `apksigner verify` passes v1, v2 and v3. `aapt dump badging` shows
+  `com.asghari.namaz`, versionCode 2, versionName 1.1.0, label
+  `Asghari Namaz`, minSdk 22, targetSdk 34, portrait activity, permissions
+  `INTERNET` and `RECORD_AUDIO`, and the `<queries>` entry for
+  `android.speech.RecognitionService`. The APK contains
+  `assets/public/offline/seed.db`, 24 prayer MP3 files and no `.env`, `.jks`
+  or keystore file.
 
-Not tested on a physical phone: audible sound output (the emulator ran with
-audio disabled, so playback was checked by file fetch, decode and duration
-only), first-start time on a low-end phone, and touch feel. Check these on a
-physical device before publishing.
+## Not tested on a physical phone
+
+No physical Android device was connected to this computer. The emulator ran
+with audio output disabled (`-no-audio`) and has no speech recognition
+service. Therefore these items still need a check on a real phone:
+
+- Audible sound from the speaker/headphones for all 24 MP3 files. Playback
+  state, timing, pause, replay and completion were checked, but sound output
+  was not heard.
+- Real microphone speech recognition. The plugin and permission flow are built
+  and fail safely on a device without a speech service, but actual Urdu voice
+  commands were not tested on a device with a speech service.
+- Touch feel and first-start time on a low-end phone.
 
 ## Offline limits (documented, not hidden)
 
-- **Prayer times on the Home screen** use `api.aladhan.com` and need internet.
-  The Android app does not ask for location permission; it uses the default
-  city coordinates (Karachi). Without internet the card shows "اوقات دستیاب
-  نہیں". Nothing else needs it.
+- **Prayer times on the Home screen**: calculated locally when offline (see
+  above). Because the app does not ask for location permission, the offline
+  calculation uses the default city coordinates (Karachi) unless the browser
+  grants location. The calculation uses the device time zone. When internet
+  is available, the online API is used and the screen shows «آن لائن اوقات».
 - **Admin changes in the APK are local to the device.** They are saved in the
   app's SQLite database on the same phone and do not sync to the website or to
   another phone. Online administration still happens on the server site.
 - **Password reset by email** needs the online server. Admin "reset link"
   returns an offline error. The Super Admin can change the password in Settings
   inside the app.
-- **Voice assistant / microphone** uses the browser speech API. Android WebView
-  does not provide speech recognition, so the microphone button shows its
-  "not available" message. Lesson narration uses the bundled recordings.
+- **Voice assistant / microphone** uses the native Android speech service when
+  present. If the phone has no speech recognition service, the assistant shows
+  its "not available" message and the lesson hides the microphone button.
 - **Text-to-speech** for steps without a recording uses the device WebView
   voice. Where no voice is installed, the lesson waits a reading time and moves
   on. Ahle Tashie Qunut and Tasbihat have no recordings in the source data.
-- **Saraiki text**: steps, duas and azkar store English ("Roman") text in the
-  Saraiki fields in the existing database. It was kept as it is. The 2 khutbas
-  have real Saraiki text.
 - **App updates** replace the web assets. User progress and local admin edits
   stay in IndexedDB unless the app data is cleared or the app is uninstalled.
 - **Local admin accounts** are copied from the shipped `seed.db` with bcrypt
@@ -169,8 +230,11 @@ physical device before publishing.
 ## Android side
 
 - `AndroidManifest.xml`: portrait orientation, `adjustResize` keyboard mode,
-  `supportsRtl="true"`, only the `INTERNET` permission (for the optional prayer
-  times). No storage, location or microphone permissions.
+  `supportsRtl="true"`, permissions `INTERNET` and `RECORD_AUDIO` (requested at
+  run time only when the user taps the microphone), and a `<queries>` entry
+  for `android.speech.RecognitionService`.
+- `MobileVoicePlugin.java` + `MainActivity.java`: native speech recognition
+  bridge. `src/nativeVoice.ts` connects it to the shared voice UI.
 - Back button (`src/main.tsx`): goes back inside the app; on the Home screen it
   sends the app to the background instead of closing it.
 - Location (`src/main.tsx`): in the native app the browser location request is

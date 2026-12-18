@@ -5,6 +5,15 @@ import { useLang } from "@/contexts/LanguageContext";
 import { Mic, MicOff, X } from "lucide-react";
 import { maleUtterance, warmUpVoices } from "@/lib/tts";
 
+type NativeVoiceApi = { start: (lang: string) => Promise<string>; stop: () => void };
+function getNativeVoice(): NativeVoiceApi | null {
+  return typeof window !== "undefined" ? ((window as any).__nativeVoice as NativeVoiceApi | null) ?? null : null;
+}
+function getBrowserSpeech(): any {
+  if (typeof window === "undefined" || (window as any).__nativeSpeechOnly) return null;
+  return (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null;
+}
+
 export default function VoiceAssistant() {
   const router = useRouter();
   const { lang, setLang, t } = useLang();
@@ -16,8 +25,7 @@ export default function VoiceAssistant() {
   const recRef = useRef<any>(null);
 
   useEffect(() => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) setSupported(false);
+    if (!getNativeVoice() && !getBrowserSpeech()) setSupported(false);
     warmUpVoices();
   }, []);
 
@@ -60,7 +68,30 @@ export default function VoiceAssistant() {
   };
 
   const start = () => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    // Use the native Android plugin when it is present. In the Android WebView
+    // the browser speech API is not dependable.
+    const nv = getNativeVoice();
+    if (nv) {
+      setPermError("");
+      setListening(true);
+      nv.start(lang === "en" ? "en-US" : "ur-PK")
+        .then((text) => {
+          setListening(false);
+          if (text) handleCommand(text);
+        })
+        .catch((err: any) => {
+          setListening(false);
+          const code = String(err?.code || err?.message || "");
+          if (/denied|permission/i.test(code)) {
+            setPermError("Microphone permission denied. Enable it in app settings.");
+            speak("Microphone permission needed");
+          } else if (!/cancelled/i.test(code)) {
+            setPermError("Voice recognition failed. Try again.");
+          }
+        });
+      return;
+    }
+    const SR = getBrowserSpeech();
     if (!SR) { setSupported(false); return; }
     try {
       const rec = new SR();
@@ -91,6 +122,7 @@ export default function VoiceAssistant() {
 
   const stop = () => {
     try { recRef.current?.stop(); } catch {}
+    getNativeVoice()?.stop();
     setListening(false);
   };
 

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { buildPrayerSteps, FIQH_KEYS } from "../src/lib/prayerSequence";
 import { buildJumuahSteps } from "../src/lib/jumuahContent";
 import { KHUTBA_CONTENT } from "../src/lib/khutbaContent";
+import { SARAIKI_WUDU, SARAIKI_PRAYERS, SARAIKI_DUAS, SARAIKI_AZKAR, SARAIKI_TASBEEH } from "../src/lib/saraikiContent";
 
 const prisma = new PrismaClient();
 
@@ -25,6 +26,7 @@ async function seedWudu() {
     // Each Wudu step gets its own picture row, so a replacement touches one
     // step only.
     const poseKey = `wudu_step_${s.order}`;
+    const sk = SARAIKI_WUDU[s.order - 1];
     const media = await prisma.media.create({
       data: { url: s.img, kind: "photo", poseKey, fiqh: "hanafi", altUr: s.titleUr },
     });
@@ -35,10 +37,10 @@ async function seedWudu() {
         order: s.order,
         titleUr: s.titleUr,
         titleEn: s.titleEn,
-        titleSk: s.titleEn,
+        titleSk: sk?.title ?? s.titleUr,
         textUr: s.textUr,
         textEn: s.textEn,
-        textSk: s.textEn,
+        textSk: sk?.text ?? s.textUr,
         arabic: (s as any).arabic || "",
         tag: s.tag || null,
         imageUrl: s.img,
@@ -95,13 +97,13 @@ async function seedPrayersAndUnits() {
         order: p.order,
         nameUr: p.nameUr,
         nameEn: p.nameEn,
-        nameSk: p.nameSk,
+        nameSk: SARAIKI_PRAYERS[p.key]?.name ?? p.nameUr,
         rakats: p.rakats,
         categoryUr: p.categoryUr,
         categoryEn: p.categoryEn,
         introUr: p.introUr,
         introEn: p.introEn,
-        introSk: p.introEn,
+        introSk: SARAIKI_PRAYERS[p.key]?.intro ?? p.introUr,
       },
     });
   }
@@ -125,10 +127,10 @@ async function seedPrayersAndUnits() {
             order: s.order,
             titleUr: s.titleUr,
             titleEn: s.titleEn,
-            titleSk: s.titleEn,
+            titleSk: s.titleSk,
             textUr: s.textUr,
             textEn: s.textEn,
-            textSk: s.textEn,
+            textSk: s.textSk,
             arabic: s.arabic,
             tag: s.tag,
             poseKey: s.poseKey,
@@ -224,7 +226,10 @@ const duas = [
 
 async function seedDuas() {
   for (const d of duas) {
-    await prisma.dua.create({ data: { ...d, titleSk: d.titleEn, bodySk: d.bodyEn, translit: "" } });
+    const sk = SARAIKI_DUAS[d.titleEn];
+    await prisma.dua.create({
+      data: { ...d, titleSk: sk?.title ?? d.titleUr, bodySk: sk?.body ?? d.bodyUr, translit: "" },
+    });
   }
 }
 
@@ -237,7 +242,10 @@ const azkar = [
 
 async function seedAzkar() {
   for (const a of azkar) {
-    await prisma.azkar.create({ data: { ...a, titleSk: a.titleEn, bodySk: a.bodyEn } });
+    const sk = SARAIKI_AZKAR[a.titleEn];
+    await prisma.azkar.create({
+      data: { ...a, titleSk: sk?.title ?? a.titleUr, bodySk: sk?.body ?? a.bodyUr },
+    });
   }
 }
 
@@ -250,7 +258,7 @@ const tasbeeh = [
 
 async function seedTasbeeh() {
   for (const t of tasbeeh) {
-    await prisma.tasbeeh.create({ data: { ...t, nameSk: t.nameEn } });
+    await prisma.tasbeeh.create({ data: { ...t, nameSk: SARAIKI_TASBEEH[t.nameEn] ?? t.nameUr } });
   }
 }
 

@@ -6,8 +6,10 @@ import BottomNav from "@/components/BottomNav";
 import { useLang } from "@/contexts/LanguageContext";
 import { useFiqh } from "@/contexts/FiqhContext";
 import { Clock, Droplets, BookOpen, Mic2, Sparkles, ChevronLeft } from "lucide-react";
+import { calculatePrayerTimes } from "@/lib/prayerTimes";
 
 type PrayerTime = { name: string; time: string; date: Date };
+const PRAYER_LIST = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
 const NAMES: Record<string, string> = {
   Fajr: "فجر",
@@ -25,9 +27,11 @@ function parseTime(t: string, base: Date) {
 }
 
 export default function Home() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { fiqh, setFiqh } = useFiqh();
   const [times, setTimes] = useState<Record<string, string>>({});
+  const [source, setSource] = useState<"loading" | "online" | "offline" | "none">("loading");
+  const [place, setPlace] = useState<"device" | "karachi">("karachi");
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => { setNow(new Date()); }, []);
 
@@ -37,28 +41,52 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const fetchTimes = async (lat: number, lon: number) => {
+    const fetchTimes = async (lat: number, lon: number, where: "device" | "karachi") => {
+      // Always calculate locally first, so offline users see real calculated
+      // times (with an offline label) instead of blank or made-up values.
+      const local = calculatePrayerTimes(lat, lon, new Date());
+      if (local) {
+        setTimes(local);
+        setSource("offline");
+        setPlace(where);
+      }
       const date = new Date();
       const dd = String(date.getDate()).padStart(2, "0");
       const mm = String(date.getMonth() + 1).padStart(2, "0");
       const yyyy = date.getFullYear();
       const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${yyyy}?latitude=${lat}&longitude=${lon}&method=1`;
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 7000);
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: controller.signal });
+        window.clearTimeout(timer);
+        if (!res.ok) throw new Error("prayer times request failed");
         const data = await res.json();
-        setTimes(data?.data?.timings || {});
+        const apiTimes = data?.data?.timings;
+        if (!apiTimes || !PRAYER_LIST.every((n) => typeof apiTimes[n] === "string")) {
+          throw new Error("prayer times missing");
+        }
+        setTimes(apiTimes);
+        setSource("online");
+        setPlace(where);
       } catch {
-        setTimes({});
+        window.clearTimeout(timer);
+        // Keep the local calculation when it exists. If it does not (for
+        // example very high latitude), tell the user that internet is required.
+        if (!local) {
+          setTimes({});
+          setSource("none");
+        }
       }
     };
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (pos) => fetchTimes(pos.coords.latitude, pos.coords.longitude),
-        () => fetchTimes(24.8607, 67.0011),
+        (pos) => fetchTimes(pos.coords.latitude, pos.coords.longitude, "device"),
+        () => fetchTimes(24.8607, 67.0011, "karachi"),
         { timeout: 5000 }
       );
     } else {
-      fetchTimes(24.8607, 67.0011);
+      fetchTimes(24.8607, 67.0011, "karachi");
     }
   }, []);
 
@@ -77,7 +105,7 @@ export default function Home() {
     );
   }
 
-  const prayerList = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+  const prayerList = PRAYER_LIST;
   const base = now;
   const parsed: PrayerTime[] = prayerList
     .filter((n) => times[n])
@@ -177,7 +205,7 @@ export default function Home() {
               <span className="icon-tile"><Clock className="h-5 w-5" /></span>
               <div>
                 <p className="text-sm text-ink">{t("noTimes")}</p>
-                <p className="eyebrow mt-1">Check network · location</p>
+                <p className="eyebrow mt-1">{lang === "en" ? "Internet required" : "انٹرنیٹ درکار ہے"}</p>
               </div>
             </div>
           )}
@@ -202,6 +230,20 @@ export default function Home() {
             );
           })}
         </div>
+
+        {source !== "loading" && source !== "none" && (
+          <p id="times-note" className="text-center text-[0.68rem] leading-5 text-muted">
+            {source === "online"
+              ? (lang === "en" ? "Online times · " : "آن لائن اوقات · ") +
+                (place === "device"
+                  ? lang === "en" ? "your location" : "تہاݙی لوکیشن"
+                  : lang === "en" ? "Karachi" : "کراچی")
+              : (lang === "en" ? "Offline local calculation · " : "آف لائن مقامی حساب · ") +
+                (place === "device"
+                  ? lang === "en" ? "your location" : "تہاݙی لوکیشن"
+                  : lang === "en" ? "Karachi" : "کراچی")}
+          </p>
+        )}
 
         {/* Quick tiles */}
         <div className="grid grid-cols-3 gap-2.5">

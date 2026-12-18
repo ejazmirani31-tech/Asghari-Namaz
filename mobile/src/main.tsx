@@ -8,6 +8,7 @@ import App from "./routes";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { FiqhProvider } from "@/contexts/FiqhContext";
 import VoiceAssistant from "@/components/VoiceAssistant";
+import { installNativeVoice } from "./nativeVoice";
 
 async function setupBackButton() {
   try {
@@ -77,6 +78,7 @@ async function boot() {
     return;
   }
   await disableNativeGeolocation();
+  await installNativeVoice();
   await setupBackButton();
   root.render(
     <React.StrictMode>
