@@ -4,7 +4,7 @@ This folder contains the Android build of the Asghari Namaz web app. It reuses
 the existing pages, components, styles and content from `../src` and
 `../prisma/seed.db` without changing the web application.
 
-- Version: 1.1.0 (versionCode 2)
+- Version: 1.1.1 (versionCode 3)
 - Application ID: `com.asghari.namaz`
 - Application name: `Asghari Namaz`
 - Minimum Android: 5.1 (API 22), target 34 (Android 14)
@@ -30,7 +30,14 @@ SQLite database instead of a server. That covers:
   prayers, units, steps, media, photo uploads, prayer-action images, Wudu
   images, prayer audio blocks, translations, duas, azkar, tasbeeh, khutbas.
 - Uploaded images are resized to 1600×1000 WebP in the WebView (same rule as
-  the server) and saved in IndexedDB with a metadata row in SQLite.
+  the server) and saved in IndexedDB with a metadata row in SQLite. Uploads
+  are stored as local blob URLs for image and audio tags (`src/offline/files.ts`),
+  so they display offline as well as on the web server.
+
+Fixed in 1.1.1: an uploaded prayer picture was saved but the admin card showed
+an empty image area, because `<img src="/api/files/...">` cannot reach the
+local file store in the Android WebView. The image now loads from local
+storage, and the same resolver covers uploaded audio.
 
 All images, audio, fonts (Amiri, Noto Nastaliq Urdu, Inter), the SQLite
 snapshot and the WebAssembly SQLite engine are packed inside the APK. No prayer
@@ -80,7 +87,7 @@ requested at startup.
 
 ## Install the APK
 
-Copy `release/app-release.apk` (version 1.1.0) to the phone and open it.
+Copy `release/app-release.apk` (version 1.1.1) to the phone and open it.
 Android will ask to allow installation from this source the first time. Accept
 it, then open **Asghari Namaz** from the app list. The phone needs Android 5.1
 or newer.
@@ -93,7 +100,7 @@ the same key.
 Current release file:
 
 - `release/app-release.apk` — 17,651,802 bytes
-- SHA-256: `da03a4f22222ed0d326a6b81f55ed8d0bd6e214d1f6017b3c2532349acd6ec56`
+- SHA-256: `1890ba6f975983067ef9bd6a6931575a3b64055ca86244117ebe9fa317972a35`
 
 ## Build from source
 
@@ -133,7 +140,7 @@ node scripts/e2e.mjs     # Chrome, phone viewport, external hosts blocked
 node scripts/e2e-admin.mjs
 ```
 
-## Testing report (2026-12-18, version 1.1.0)
+## Testing report (2026-12-18, version 1.1.1)
 
 Automated checks ran against the built web assets served from `dist/`, in
 installed Google Chrome at a 390×844 phone viewport, with every request to a
@@ -144,10 +151,10 @@ non-local host blocked (airplane mode). Both suites pass:
   (1,039 steps), Wudu, Jumuah, duas, azkar, lesson start/advance with Arabic
   and image, bundled fonts, 24 audio files, user registration, session after
   restart, SQLite edits after restart, user deactivation, RTL and overflow.
-- `scripts/e2e-admin.mjs` — 49 passed, 0 failed: user create/edit/deactivate,
+- `scripts/e2e-admin.mjs` — 51 passed, 0 failed: user create/edit/deactivate,
   admin promote/permission/revoke, Super Admin protection, limited-Admin
-  blocks (API 401 and page notice), image upload/serve/update/delete, audio
-  upload, khutba image, prayers/units/steps/pose-image/wudu-images/
+  blocks (API 401 and page notice), image upload/serve/show/update/delete,
+  audio upload/show, khutba image, prayers/units/steps/pose-image/wudu-images/
   prayer-blocks/translations/duas/azkar/tasbeeh/khutba lists and updates,
   settings, registration switch, audit log.
 
@@ -179,9 +186,12 @@ and mobile data OFF, debug build through the WebView DevTools protocol):
   returns false on this emulator (no speech recognition service is installed).
   The call fails safely with `unavailable` and the UI shows the clear
   fallback message; no crash and no startup permission prompt.
+- **Uploaded picture (1.1.1)**: uploaded a test photo to the prayer pictures
+  screen and assigned it to «نماز · نیت» (Hanafi). The admin card image loaded
+  from a local blob URL with width 1600; all 11 prayer pose pictures showed.
 - **Release APK**: installed and launched on the emulator with no fatal log
   error. `apksigner verify` passes v1, v2 and v3. `aapt dump badging` shows
-  `com.asghari.namaz`, versionCode 2, versionName 1.1.0, label
+  `com.asghari.namaz`, versionCode 3, versionName 1.1.1, label
   `Asghari Namaz`, minSdk 22, targetSdk 34, portrait activity, permissions
   `INTERNET` and `RECORD_AUDIO`, and the `<queries>` entry for
   `android.speech.RecognitionService`. The APK contains

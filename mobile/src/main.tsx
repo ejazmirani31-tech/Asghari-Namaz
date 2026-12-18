@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { initDb } from "./offline/db";
 import { installFetchShim } from "./offline/api";
+import { installOfflineFiles } from "./offline/files";
 import { navigate } from "./router-state";
 import App from "./routes";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -64,6 +65,7 @@ async function disableNativeGeolocation() {
 
 async function boot() {
   installFetchShim();
+  installOfflineFiles();
   const root = createRoot(document.getElementById("root")!);
   try {
     await initDb();

@@ -214,6 +214,22 @@ const served = await page.evaluate(async (url) => {
   return { ok: r.ok, type: r.headers.get("content-type"), size: blob.size };
 }, newMedia.url);
 check("uploaded image is served from local storage", served.ok && served.size > 100 && String(served.type).startsWith("image/"), JSON.stringify(served));
+const shownImage = await page.evaluate(async (url) => {
+  const img = document.createElement("img");
+  img.setAttribute("src", url);
+  document.body.appendChild(img);
+  const deadline = Date.now() + 2000;
+  while (!String(img.src).startsWith("blob:") && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  try {
+    await img.decode();
+  } catch {}
+  const out = { width: img.naturalWidth, src: String(img.src) };
+  img.remove();
+  return out;
+}, newMedia.url);
+check("uploaded image is shown by an img tag", shownImage.width > 0 && shownImage.src.startsWith("blob:"), JSON.stringify(shownImage));
 const mediaEdit = await page.evaluate(async (id) => {
   const form = new FormData();
       form.append("altUr", "updated-alt");
@@ -234,6 +250,13 @@ const audioUpload = await page.evaluate(async () => {
   return { status: r.status, body, served };
 });
 check("admin audio upload works and is stored locally", audioUpload.status === 200 && audioUpload.served === 2000, JSON.stringify(audioUpload));
+const shownAudio = await page.evaluate(async (url) => {
+  const audio = new Audio();
+  audio.src = url;
+  await new Promise((r) => setTimeout(r, 300));
+  return String(audio.src);
+}, audioUpload.body.url);
+check("uploaded audio is shown by an audio element", shownAudio.startsWith("blob:"), shownAudio);
 
 const khutbaImg = await page.evaluate(async () => {
   const canvas = document.createElement("canvas");
